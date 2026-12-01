@@ -68,14 +68,16 @@ jobs:
             type=raw,value=${{ matrix.tag }}
             type=raw,value=${{ matrix.tag }}-sha-${{ github.sha }}
 
-      - name: Build and push
+      # Build into the local daemon first and smoke-test that image, so nothing is
+      # published unless the smoke passes.
+      - name: Build (load locally)
         uses: docker/build-push-action@v5
         with:
           context: .
           file: ./Dockerfile
           platforms: linux/amd64
-          push: ${{ env.DO_PUSH == 'true' }}
-          load: ${{ env.DO_PUSH != 'true' }}
+          push: false
+          load: true
           build-args: |
             VTT_EXTRAS=${{ matrix.extras }}
             GIT_SHA=${{ github.sha }}
@@ -88,3 +90,19 @@ jobs:
         run: |
           docker run --rm --entrypoint vtt "ghcr.io/jlcodesource/vtt-transcribe:${{ matrix.tag }}" --version | tee version.txt
           grep -q "+${GITHUB_SHA:0:7}" version.txt
+
+      # Only reached when the smoke test passed. The layers come from the gha cache.
+      - name: Push
+        if: ${{ env.DO_PUSH == 'true' }}
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          file: ./Dockerfile
+          platforms: linux/amd64
+          push: true
+          build-args: |
+            VTT_EXTRAS=${{ matrix.extras }}
+            GIT_SHA=${{ github.sha }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha,scope=edge-${{ matrix.name }}
