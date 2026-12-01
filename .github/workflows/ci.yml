@@ -18,7 +18,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Set up Python
-        uses: actions/setup-python@v4
+        uses: actions/setup-python@v5
         with:
           python-version: '3.11'
 
@@ -36,3 +36,41 @@ jobs:
 
       - name: Test
         run: make test
+
+  security:
+    name: Security scans
+    runs-on: ubuntu-latest
+    env:
+      # Pinned release; the sha256 is checked before the binary is unpacked or run.
+      GITLEAKS_VERSION: "8.30.1"
+      GITLEAKS_SHA256: "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb"
+
+    steps:
+      - name: Checkout (full history for the secret scan)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v5
+
+      - name: Install dev tools (pip-audit, actionlint, shellcheck, ruff are pinned in uv.lock)
+        run: uv sync --frozen --only-group dev
+
+      - name: Dependency audit (pip-audit)
+        run: uv run --frozen --no-sync pip-audit --skip-editable
+
+      - name: Static security rules (ruff S / bandit)
+        run: uv run --frozen --no-sync ruff check --select S --ignore S101 .
+
+      - name: Workflow lint (actionlint)
+        run: uv run --frozen --no-sync actionlint -shellcheck "$(uv run --frozen --no-sync which shellcheck)"
+
+      - name: Secret scan of git history (gitleaks)
+        run: |
+          curl -sSfL -o gitleaks.tar.gz \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "${GITLEAKS_SHA256}  gitleaks.tar.gz" | sha256sum --check --strict
+          mkdir "$RUNNER_TEMP/gitleaks"
+          tar -xzf gitleaks.tar.gz -C "$RUNNER_TEMP/gitleaks" gitleaks
+          "$RUNNER_TEMP/gitleaks/gitleaks" git --redact --no-banner --verbose .
