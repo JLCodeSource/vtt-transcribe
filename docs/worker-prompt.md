@@ -6,9 +6,9 @@ coordinator fills in the task section below and starts the worker with it, **on 
 ## Your task
 
 - **Bead:** `<bead id>`. Start by running `bd sync`, then `bd show <bead id>`. Run `bd` (and anything else that needs
-  Docker, including the checks) outside the Bash sandbox, with `dangerouslyDisableSandbox: true`. Beads live in the
-  portfolio database: filter with `--label project:vtt`, add `-l project:vtt` on every `bd create`, and give each new bead
-  a readable id with `--id vtt-<slug> --force` (see `AGENTS.md` section 6). Run `bd sync` again after you create, update
+  Docker, including the checks) outside the Bash sandbox, with `dangerouslyDisableSandbox: true`. `bd` reaches the
+  vtt beads database from any vtt repo or worktree. Give each new bead a readable id with `--id vtt-<slug>` (see
+  `AGENTS.md` section 6). Run `bd sync` again after you create, update
   or close a bead.
 - **Repo:** `vtt-transcribe`
 - **Goal:** `<one sentence>`
