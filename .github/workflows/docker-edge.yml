@@ -71,7 +71,7 @@ jobs:
       # Build into the local daemon first and smoke-test that image, so nothing is
       # published unless the smoke passes.
       - name: Build (load locally)
-        uses: docker/build-push-action@v5
+        uses: docker/build-push-action@v7
         with:
           context: .
           file: ./Dockerfile

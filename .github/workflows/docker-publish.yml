@@ -100,7 +100,7 @@ jobs:
             type=raw,value=latest
       
       - name: Build and push base Docker image
-        uses: docker/build-push-action@v5
+        uses: docker/build-push-action@v7
         with:
           context: .
           file: ./Dockerfile
@@ -175,7 +175,7 @@ jobs:
           df -h /
 
       - name: Build and push diarization Docker image
-        uses: docker/build-push-action@v5
+        uses: docker/build-push-action@v7
         with:
           context: .
           file: ./Dockerfile.diarization
@@ -254,7 +254,7 @@ jobs:
             type=raw,value=diarization-gpu
       
       - name: Build and push diarization GPU Docker image
-        uses: docker/build-push-action@v5
+        uses: docker/build-push-action@v7
         with:
           context: .
           file: ./Dockerfile.diarization-gpu
