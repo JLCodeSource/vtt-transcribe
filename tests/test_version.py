@@ -70,7 +70,7 @@ def test_with_git_sha_rejects_non_hex_sha() -> None:
     assert with_git_sha("0.6.2", "not a sha!") == "0.6.2"
 
 
-def test_dunder_version_uses_vtt_git_sha_env(monkeypatch) -> None:  # noqa: ANN001
+def test_dunder_version_uses_vtt_git_sha_env(monkeypatch) -> None:
     """VTT_GIT_SHA at import time shows up in __version__."""
     import importlib
 
