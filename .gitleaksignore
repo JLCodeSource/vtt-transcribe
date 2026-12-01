@@ -1,0 +1,14 @@
+# gitleaks: reviewed 2026-12-01. Each entry is a throwaway TEST value, not a real credential:
+#  - ENCRYPTION_KEY / SECRET_KEY values set only in tests and CI test jobs
+#  - "sk-test-..." placeholder API keys in unit tests
+#  - SECRET_KEY=test... example in docs/INFRASTRUCTURE_CICD.md
+# They live in git history, so they are listed by fingerprint rather than rewritten out of history.
+# None may be reused as a real deployment secret (the server must generate its own).
+03d98cb4adb3b8195bc4aefa2ad60c57ff54c54b:tests/test_api/test_user_management.py:generic-api-key:276
+03fedffa9d41163d5b234501a3158c05c29f96a9:.github/workflows/ci.yml:generic-api-key:43
+805f35eb3fc67b98efa57fd13590af52da39a719:tests/test_api/test_auth.py:generic-api-key:525
+805f35eb3fc67b98efa57fd13590af52da39a719:tests/test_api/test_auth.py:generic-api-key:548
+8f967c52146a69541ffc289bf8ae0b1f38d5fdec:docs/INFRASTRUCTURE_CICD.md:generic-api-key:62
+93d8aab0d686acf4d983c45caae1b8abf24df49a:tests/test_api/test_routes_coverage.py:generic-api-key:595
+a4bf39fb5c03d5bab52c4cccbc7d89757ce88a87:.github/workflows/frontend-ci.yml:generic-api-key:63
+e53451bd44a81c6155174d6458e3e5d1598960f6:tests/conftest.py:generic-api-key:13
