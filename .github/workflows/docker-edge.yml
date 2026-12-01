@@ -1,0 +1,90 @@
+name: Docker Edge - Publish CLI Images
+
+# Publishes the latest main as ghcr.io/jlcodesource/vtt-transcribe:edge (lean) and
+# :edge-local (local + sherpa extras). linux/amd64 only, GHCR only, no GPU or diarization
+# images. Release publishing lives in docker-publish.yml and is not affected.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      push:
+        description: 'Push images (false = build only, a dry run)'
+        required: false
+        default: false
+        type: boolean
+
+# A newer push to main supersedes an in-flight edge build.
+concurrency:
+  group: docker-edge-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  edge:
+    name: Edge image (${{ matrix.name }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: lean
+            tag: edge
+            extras: ''
+          - name: local
+            tag: edge-local
+            extras: 'local,sherpa'
+    env:
+      DO_PUSH: ${{ github.event_name == 'push' || inputs.push }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GitHub Container Registry
+        if: ${{ env.DO_PUSH == 'true' }}
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract metadata
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/jlcodesource/vtt-transcribe
+          flavor: latest=false
+          tags: |
+            type=raw,value=${{ matrix.tag }}
+            type=raw,value=${{ matrix.tag }}-sha-${{ github.sha }}
+
+      - name: Build and push
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          file: ./Dockerfile
+          platforms: linux/amd64
+          push: ${{ env.DO_PUSH == 'true' }}
+          load: ${{ env.DO_PUSH != 'true' }}
+          build-args: |
+            VTT_EXTRAS=${{ matrix.extras }}
+            GIT_SHA=${{ github.sha }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha,scope=edge-${{ matrix.name }}
+          cache-to: type=gha,mode=max,scope=edge-${{ matrix.name }}
+
+      - name: Smoke test version
+        run: |
+          docker run --rm --entrypoint vtt "ghcr.io/jlcodesource/vtt-transcribe:${{ matrix.tag }}" --version | tee version.txt
+          grep -q "+${GITHUB_SHA:0:7}" version.txt

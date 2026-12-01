@@ -26,7 +26,9 @@ COPY vtt_transcribe ./vtt_transcribe
 
 # Install the package with the local Whisper engine (faster-whisper, CPU) and the sherpa-onnx diarizer:
 # `vtt --engine local --diarize` then works without an OpenAI key or Hugging Face token.
-RUN uv pip install ".[local,sherpa]"
+# VTT_EXTRAS overrides the extras (empty = lean, OpenAI-only install, used by the edge image).
+ARG VTT_EXTRAS=local,sherpa
+RUN if [ -n "$VTT_EXTRAS" ]; then uv pip install ".[${VTT_EXTRAS}]"; else uv pip install .; fi
 
 # Runtime stage: Minimal image with only runtime dependencies
 FROM python:3.13-slim AS base
@@ -52,6 +54,12 @@ ENV PYTHONUNBUFFERED=1
 # CLI Target (default) - for standalone transcription
 # ============================================================================
 FROM base AS cli
+
+# Git commit the image was built from (set by the edge workflow; empty for release builds).
+# vtt reads VTT_GIT_SHA so `vtt --version` shows it.
+ARG GIT_SHA=""
+ENV VTT_GIT_SHA=${GIT_SHA}
+LABEL org.opencontainers.image.revision=${GIT_SHA}
 
 # Copy virtual environment from builder
 COPY --from=builder /opt/venv /opt/venv
