@@ -110,17 +110,19 @@ Run Docker-based checks outside the Bash sandbox.
 
 This project tracks work in **beads** (`bd`), not GitHub issues. Run `bd prime` for the workflow.
 
-- **Beads live in the portfolio database at `~/beads`, shared by several projects.** `bd` is a wrapper
-  (`~/.local/bin/bd`) that runs the beads CLI in Docker against that database, whatever the current directory.
+- **The vtt project has its own beads database**, shared by vtt-transcribe, vtt-transcribe-server and
+  vtt-transcribe-web and synced to `JLCodeSource/vtt-transcribe-beads`. `bd` is a wrapper (`~/.local/bin/bd`) that
+  runs the beads CLI in Docker and picks the database from the repo you run it in, so from any vtt repo or worktree it
+  always reaches the vtt database.
   - **Run `bd` outside the Bash sandbox** (`dangerouslyDisableSandbox: true`), because Docker is unavailable inside it.
     The same goes for every other command that needs Docker, including the checks in section 3.
-  - **Filter to this project** with `--label project:vtt` (`bd ready --label project:vtt`, `bd list --label project:vtt`).
-    All three vtt repos share the label; the bead says which repo it is for.
-  - **Add `-l project:vtt` on every `bd create`.**
+  - The database holds only vtt beads, so no label filter is needed (`bd ready`, `bd list`). The bead says which
+    repo it is for. Older beads carry `project:vtt`; new ones don't need it.
+  - Cross-project process rules are tracked privately by the maintainer. Nothing to do about them here.
   - **Give new beads a readable id:** `vtt-<slug>`, where the slug says what the work is (for example
     `vtt-security-upload-limits`). Children share their parent's slug as a prefix.
-    `bd create "Title" --id vtt-<slug> --force -t task -p 2 -l project:vtt` (the database prefix is `pf-`, so `--force`
-    is needed). `--id` can't be combined with `--parent`: create the bead, then `bd update <id> --parent <parent id>`.
+    `bd create "Title" --id vtt-<slug> -t task -p 2` (the database prefix is `vtt`). `--id` can't be combined with
+    `--parent`: create the bead, then `bd update <id> --parent <parent id>`.
     Old ids (`vtt-x22` and so on) stay as they are, because commits and PR titles cite them.
   - The old `vtt-beads` workspace (`JLCodeSource/vtt-beads`) is a retired archive. Never write to it.
 - Never commit `.beads/` or issue data into a code repo, and never open a beads-only PR.
@@ -129,8 +131,7 @@ This project tracks work in **beads** (`bd`), not GitHub issues. Run `bd prime` 
 - Every task has acceptance criteria, a priority and dependencies written in the bead. `bd show <id>` before you start.
 - Status flow: the coordinator sets `in_progress` when it dispatches a bead; the worker notes its PR number on the bead;
   the coordinator closes the bead once the PR has merged.
-- Found something outside your task? Don't widen scope. File a bead (`bd create ... -l project:vtt --deps
-  discovered-from:<id>`) and report it.
+- Found something outside your task? Don't widen scope. File a bead (`bd create ... --deps discovered-from:<id>`) and report it.
 
 ## 7. Sessions and hardware
 
