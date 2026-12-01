@@ -91,18 +91,13 @@ jobs:
           docker run --rm --entrypoint vtt "ghcr.io/jlcodesource/vtt-transcribe:${{ matrix.tag }}" --version | tee version.txt
           grep -q "+${GITHUB_SHA:0:7}" version.txt
 
-      # Only reached when the smoke test passed. The layers come from the gha cache.
+      # Only reached when the smoke test passed: push the exact image that was smoke-tested
+      # (both tags from the metadata step), not a rebuild.
       - name: Push
         if: ${{ env.DO_PUSH == 'true' }}
-        uses: docker/build-push-action@v5
-        with:
-          context: .
-          file: ./Dockerfile
-          platforms: linux/amd64
-          push: true
-          build-args: |
-            VTT_EXTRAS=${{ matrix.extras }}
-            GIT_SHA=${{ github.sha }}
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha,scope=edge-${{ matrix.name }}
+        env:
+          TAGS: ${{ steps.meta.outputs.tags }}
+        run: |
+          while read -r tag; do
+            [ -n "$tag" ] && docker push "$tag"
+          done <<< "$TAGS"
