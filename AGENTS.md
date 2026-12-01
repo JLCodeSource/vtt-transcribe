@@ -111,7 +111,7 @@ Run Docker-based checks outside the Bash sandbox.
 This project tracks work in **beads** (`bd`), not GitHub issues. Run `bd prime` for the workflow.
 
 - **The vtt project has its own beads database**, shared by vtt-transcribe, vtt-transcribe-server and
-  vtt-transcribe-web and synced to `JLCodeSource/vtt-transcribe-beads`. `bd` is a wrapper (`~/.local/bin/bd`) that
+  vtt-transcribe-web and synced to `refs/dolt/data` in the public `JLCodeSource/vtt-transcribe` repo. `bd` is a wrapper (`~/.local/bin/bd`) that
   runs the beads CLI in Docker and picks the database from the repo you run it in, so from any vtt repo or worktree it
   always reaches the vtt database.
   - **Run `bd` outside the Bash sandbox** (`dangerouslyDisableSandbox: true`), because Docker is unavailable inside it.
@@ -124,7 +124,10 @@ This project tracks work in **beads** (`bd`), not GitHub issues. Run `bd prime` 
     `bd create "Title" --id vtt-<slug> -t task -p 2` (the database prefix is `vtt`). `--id` can't be combined with
     `--parent`: create the bead, then `bd update <id> --parent <parent id>`.
     Old ids (`vtt-x22` and so on) stay as they are, because commits and PR titles cite them.
-  - The old `vtt-beads` workspace (`JLCodeSource/vtt-beads`) is a retired archive. Never write to it.
+  - **Bead text is public**, like the code. Never write local paths, session ids, private project names, personal
+    details or secrets into a bead (title, description, notes, comments or close reason). If you find one already
+    there, don't edit it (edits stay in the history): report it to the coordinator.
+  - The old `vtt-beads` and `vtt-transcribe-beads` repos are retired archives. Never write to them.
 - Never commit `.beads/` or issue data into a code repo, and never open a beads-only PR.
 - **Every session syncs its own beads with `bd sync`** (not `bd dolt push`/`pull`): when it starts, after creating,
   updating or closing beads, and as its **last action** before reporting ready for archival.
