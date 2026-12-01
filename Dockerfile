@@ -2,7 +2,7 @@
 # Optimized for size and security with non-root user
 
 # Build stage: Install dependencies and build
-FROM python:3.13-slim AS builder
+FROM python:3.13-slim@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7 AS builder
 
 WORKDIR /app
 
@@ -31,7 +31,7 @@ ARG VTT_EXTRAS=local,sherpa
 RUN if [ -n "$VTT_EXTRAS" ]; then uv pip install ".[${VTT_EXTRAS}]"; else uv pip install .; fi
 
 # Runtime stage: Minimal image with only runtime dependencies
-FROM python:3.13-slim AS base
+FROM python:3.13-slim@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7 AS base
 
 # Configurable UID for non-root user (default 1000 for typical Linux desktops)
 ARG USER_UID=1000
