@@ -18,3 +18,17 @@ updates:
      # torchcodec 0.14+ fails to load against torch 2.15 (libtorchcodec ABI); move with torch
      - dependency-name: "torchcodec"
        versions: [">=0.14.0"]
+ - package-ecosystem: "github-actions"
+   directory: "/"
+   schedule:
+     interval: "monthly"
+ - package-ecosystem: "docker"
+   directory: "/"
+   schedule:
+     interval: "monthly"
+   ignore:
+     # the images stay on Python 3.13 / Ubuntu 24.04; bump deliberately, not by bot
+     - dependency-name: "python"
+       update-types: ["version-update:semver-major", "version-update:semver-minor"]
+     - dependency-name: "ubuntu"
+       update-types: ["version-update:semver-major", "version-update:semver-minor"]

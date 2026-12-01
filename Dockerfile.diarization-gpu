@@ -9,7 +9,7 @@
 # NVIDIA's apt repository, whose mirror syncs have broken CI builds.
 
 # Build stage: Install dependencies and build
-FROM ubuntu:24.04 AS builder
+FROM ubuntu:24.04@sha256:562111b88caa79c71391c0c4d3c2114a7d5c35915c20561fd893cb1e07929e6b AS builder
 
 WORKDIR /app
 
@@ -70,7 +70,7 @@ RUN find /opt/venv -name '__pycache__' -type d -prune -exec rm -rf {} + \
               /opt/venv/site-packages-rest/torchcodec
 
 # Runtime stage: only Python, ffmpeg and the virtual environment
-FROM ubuntu:24.04
+FROM ubuntu:24.04@sha256:562111b88caa79c71391c0c4d3c2114a7d5c35915c20561fd893cb1e07929e6b
 
 # Configurable UID for non-root user (default 1000 for typical Linux desktops)
 ARG USER_UID=1000
