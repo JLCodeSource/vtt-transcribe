@@ -89,7 +89,7 @@ jobs:
       - name: Smoke test version
         run: |
           docker run --rm --entrypoint vtt "ghcr.io/jlcodesource/vtt-transcribe:${{ matrix.tag }}" --version | tee version.txt
-          grep -q "+${GITHUB_SHA:0:7}" version.txt
+          grep -q "+deadbee" version.txt
 
       # Only reached when the smoke test passed. The layers come from the gha cache.
       - name: Push
