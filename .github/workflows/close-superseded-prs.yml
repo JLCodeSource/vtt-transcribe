@@ -25,20 +25,29 @@ jobs:
     steps:
       - name: Set PR list and reason
         id: params
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_PR_NUMBERS: ${{ github.event.inputs.pr_numbers }}
+          INPUT_REASON: ${{ github.event.inputs.reason }}
         run: |
-          if [ "${{ github.event_name }}" = "push" ]; then
-            echo "pr_numbers=375,376,378,379" >> $GITHUB_OUTPUT
-            echo "reason=Superseded: dependency update consolidated in PR #381" >> $GITHUB_OUTPUT
+          if [ "$EVENT_NAME" = "push" ]; then
+            {
+              echo "pr_numbers=375,376,378,379"
+              echo "reason=Superseded: dependency update consolidated in PR #381"
+            } >> "$GITHUB_OUTPUT"
           else
-            echo "pr_numbers=${{ github.event.inputs.pr_numbers }}" >> $GITHUB_OUTPUT
-            echo "reason=${{ github.event.inputs.reason }}" >> $GITHUB_OUTPUT
+            {
+              echo "pr_numbers=$INPUT_PR_NUMBERS"
+              echo "reason=$INPUT_REASON"
+            } >> "$GITHUB_OUTPUT"
           fi
 
       - name: Close superseded PRs
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBERS: ${{ steps.params.outputs.pr_numbers }}
         run: |
-          IFS=',' read -ra PR_LIST <<< "${{ steps.params.outputs.pr_numbers }}"
+          IFS=',' read -ra PR_LIST <<< "$PR_NUMBERS"
           for pr in "${PR_LIST[@]}"; do
             pr=$(echo "$pr" | tr -d ' ')
             echo "Closing PR #$pr..."
