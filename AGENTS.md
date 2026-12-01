@@ -2,33 +2,49 @@
 
 The core Python package and CLI (`vtt`): OpenAI or local faster-whisper transcription, local translation, sherpa-onnx or pyannote diarization, shared speaker logic. Code in `vtt_transcribe/`, tests in `tests/`. Published to PyPI and Docker; consumed by `vtt-transcribe-server`.
 
-These rules apply to the coordinator and to every sub-session. Read them before touching anything. Where another file
-(README, an old prompt) disagrees, this file wins. This is the one instruction file; `CLAUDE.md` only imports it.
+These rules apply to every agent session, coordinator and worker alike. A worker also follows the contract in
+`docs/worker-prompt.md`. Where another file (README, an old prompt) disagrees, this file wins. `CLAUDE.md` only imports
+this file, because Claude Code loads `CLAUDE.md`. The same rules, apart from the intro and section 3, are in all three vtt
+repos (`vtt-transcribe`, `vtt-transcribe-server`, `vtt-transcribe-web`): change them in all three together.
 
-## 1. Red, green, refactor: mandatory, as three separate commits
+## 1. Red, green, refactor: three separate commits, every cycle
 
-1. `test: <what>`: add a failing test and run it. Paste the failure output into the commit body. It must fail for the right
-   reason: the behaviour is missing, not a typo, a bad import or a broken fixture.
-2. `feat: <what>` or `fix: <what>`: the smallest change that makes the test pass. The whole suite is green.
-3. `refactor: <what>`: clean up with the tests still green. Never skip it. If the code you just touched needs nothing, look
-   wider (neighbouring modules, shared helpers, duplicated test setup) and make that broader refactor its own commit.
+Every cycle is exactly `test:` → `feat:`/`fix:` → `refactor:`, in that order, and the next cycle starts only after its
+`refactor:`. A branch reads test, feat, refactor, test, feat, refactor, … and never starts a cycle with a refactor.
 
-Rules:
+1. **`test: <what>`.** Add a failing test, run it, and paste the failure output into the commit body.
+   - It must fail for the right reason: the behaviour is missing, not a typo, a bad import or a broken fixture.
+   - If the code under test doesn't exist yet, the same commit adds the smallest stub that lets the test load (an empty
+     function, a type, a module that returns nothing), so the test fails on its assertion. The body names the stub.
+     Never put a stub in a `refactor:` commit of its own before the test.
+2. **`feat: <what>` or `fix: <what>`.** The smallest change that makes the test pass. The whole suite is green.
+3. **`refactor: <what>`.** Clean up while the tests stay green. Never skip this step, in any cycle.
+   - If the code you just touched needs nothing, look wider: neighbouring modules, shared helpers, duplicated test
+     setup. Make that broader refactor in its own commit.
+   - If there is truly nothing to clean up, still close the cycle with `git commit --allow-empty` and a `refactor:`
+     subject. Its body says what you looked at and why it needs nothing.
+   - `refactor:` commits only clean up code that already works. They never prepare for the next test.
 
-- No production code without a failing test that demands it. No "tests to follow".
-- Never weaken, skip, comment out or delete a test to reach green. If a test is genuinely wrong, correct it in its own
-  `test:` commit that explains why, with evidence (the real behaviour you observed).
+## 2. Tests
+
+- No production code without a failing test that demands it. Never write "tests to follow".
+- Never weaken, skip, comment out or delete a test to get to green.
+  - If a test is genuinely wrong, fix it in its own `test:` commit.
+  - That commit says why it was wrong, with evidence (for example, the real behaviour you observed).
 - Several small red/green pairs beat one big one.
-- Docs-only, CI-only and dependency-only changes (`docs:`, `ci:`, `chore:`) have no red step, but must not change behaviour.
-
-## 2. Commit messages (Conventional Commits)
-
-- Types: `test:`, `feat:`, `fix:`, `refactor:`, `docs:`, `chore:`, `ci:`. Optional scope: `fix(queue): ...`.
-- Subject: imperative, at most about 72 characters, no trailing full stop. No "WIP", "fix stuff", "address review".
-- Body: why, not what. `test:` commits include the failure output.
-- One logical change per commit.
-- Name the work item in a footer line: `Bead: vtt-xxx`. End with the `Co-Authored-By` trailer your environment requires.
-- Never rewrite published history. Regular merge commits only: never squash, never force-push `main`.
+- **Coverage never goes down.** Code with no tests gets characterisation tests first; refactoring starts only once they
+  exist.
+- **Characterisation tests are the one exception to red-first.** A `test:` commit that pins behaviour already in the code
+  passes on arrival, so it has no failure output.
+  - Its body says "Characterisation" and names what it pins.
+  - It changes no production code. The one exception is the smallest seam a test needs, which goes in its own
+    `refactor:` commit.
+  - If pinning shows behaviour that looks wrong, pin it as it is today, note it in the body, and raise a bug bead. Fix it
+    later with a normal `test:` + `fix:` pair.
+- **Test data:** never commit real recordings of people or private media. Use synthesised speech, generated tones or
+  clearly licensed public samples, and invented names and text in fixtures.
+- Docs-only, CI-only and dependency-only changes (`docs:`, `ci:`, `chore:`) have no red step, but must not change
+  behaviour.
 
 ## 3. Checks before every push
 
@@ -46,59 +62,130 @@ uv run pytest -q -W error --cov=vtt_transcribe
 Without torch installed, about 41 pyannote tests cannot run locally; CI (with torch) is the arbiter for those. Say so in your
 report instead of ignoring them. Run in a `python:3.12-slim` container if the host lacks `uv` (needs `ffmpeg`, `libatomic1`).
 
-`pytest -W error` currently fails (a warning in the first CLI test). Tracked as a bead; do not add new warnings.
-This file replaces the earlier `AGENTS.md` (Landing the Plane). Its rules are kept below in "Landing a branch": always a PR, never merge to `main` directly, watch CI, handle Copilot review. `bd sync` into the repository is retired.
+`pytest -W error` currently fails (a warning in the first CLI test). Tracked as `vtt-9ee`; do not add new warnings.
 
-### Landing a branch (how every task ends)
+Run Docker-based checks outside the Bash sandbox.
 
-1. Push the branch and open a pull request. Never push to `main` directly and never merge a branch into `main` without a PR.
-   The PR shows the whole diff since the branch point and links the bead.
-2. Watch CI to the end (`gh pr checks <number> --watch`). If a check fails, find the cause in the logs and fix it with new
-   commits (red, green, refactor still applies). Never merge on red or while checks are pending.
-3. If the repository has automatic GitHub Copilot code review, wait for it (up to 15 minutes) and address reasonable feedback.
-4. A worker stops when its PR is merge-ready (all checks green, feedback addressed) and reports; the coordinator reviews
-   (section 5) and merges with a regular merge commit, or a worker merges only when told to.
-5. Beads are synced with `bd dolt push` in the beads workspace (section 4). The old `bd sync` into the repository is retired.
-6. **Close the merged branch on the remote.** Whoever merges deletes the branch straight away: `gh pr merge <n> --merge --delete-branch`,
-   or afterwards `git push origin --delete <branch>`, then the local branch and its worktree (`git worktree remove`, `git branch -d`).
-   If other PRs are stacked on it, retarget them to `main` first, because deleting a base branch closes its dependents.
-   Only merged branches are deleted; an unmerged branch is never deleted, and an abandoned one is reported to the coordinator.
-   The coordinator checks that no merged branch is left on the remote (`git branch -r --merged origin/main`).
+## 4. Commit messages (Conventional Commits)
 
-## 4. Work items: beads, outside the code repos
+- **Types:** `test:`, `feat:`, `fix:`, `refactor:`, `docs:`, `chore:`, `ci:`. No other types. Optional scope:
+  `fix(queue): ...`.
+- **Subject:** imperative, at most about 72 characters, no trailing full stop. Never "WIP", "fix stuff" or "address
+  review".
+- **Body:** says why, not what. A `test:` commit's body includes the failure output, unless it is a characterisation test.
+- **Scope:** one logical change per commit.
+- **Work item:** a footer line `Bead: <bead id>` (for example `Bead: vtt-x22`). End with the `Co-Authored-By` trailer your
+  environment requires.
 
-- The single source of truth is the beads workspace `/home/vetch101/code/JLCodeSource/vtt-beads`
-  (`cd` there, or `BEADS_DIR=/home/vetch101/code/JLCodeSource/vtt-beads/.beads`). Remote: private repo `JLCodeSource/vtt-beads`.
-- Never commit `.beads/` or `issues.jsonl` into a code repo, and never open a beads-only PR. After you change beads run
-  `bd dolt push`. Keep `metrics.disabled` true.
-- Every task has acceptance criteria, a priority and dependencies written in the bead. `bd ready` lists unblocked work; `bd prime` explains the tool; `bd show <id>` before you start;
-  `bd update <id> --status in_progress`; `bd close <id>` only when merged and reviewed.
-- Found something outside your task? Do not widen scope. File a bead (`bd create ... --deps discovered-from:<id>`) and report it.
+## 5. Branches, pull requests and merging
 
-## 5. Coordinator and workers
+- **One branch per bead, named after it:** `beads/<bead id>`, cut from the latest `origin/main`, in its own worktree:
+  `git worktree add -b beads/<bead id> ../vtt-transcribe-wt/<bead id> origin/main`. Never switch branches in the main checkout:
+  it belongs to the coordinator.
+- **Every push has a PR.** Open the PR into `main` on the branch's first push; later pushes update it. Work never sits on a
+  pushed branch without a PR. **Put the bead id in the PR title**, for example `feat: edge CLI image (vtt-x22)`. The PR
+  body carries the worker's report (see `docs/worker-prompt.md`).
+- **Nobody pushes straight to `main`,** and nothing reaches `main` without a PR.
+- **Keep the branch current by merging the latest `origin/main` into it.** Never rebase, squash or force-push: published
+  history is never rewritten. PRs land with a regular merge commit.
+- **Watch CI to the end** (`gh pr checks <number> --watch`). If a check fails, find the cause in the logs and fix it with
+  new commits (red, green, refactor still applies). Never merge on red or while checks are pending.
+- **GitHub Copilot review:** if the repository has automatic Copilot review, wait for it (up to 15 minutes) and address
+  reasonable feedback.
+- **Workers never merge their own PR.** The coordinator integrates it (section 8).
+- **Delete a branch once its PR is merged.** Whoever merges does the clean-up straight away:
+  - the remote branch: `gh pr merge <n> --merge --delete-branch`, or afterwards `git push origin --delete <branch>`
+  - the worktree: `git worktree remove <path>`
+  - the local branch: `git branch -d <branch>`
+  - If other PRs are stacked on it, retarget them to `main` first, because deleting a base branch closes its dependents.
+  - Never delete `main` or a branch whose PR is still open. `git branch -d` refuses an unmerged branch: never force it
+    with `-D`. Report an abandoned branch to the coordinator instead.
+- The repo is public, so CI minutes are free: every PR runs full CI. Docs-only changes may skip heavy jobs where the
+  workflow allows it.
 
-- The coordinator dispatches only tasks whose dependencies are done, highest priority first, with about three sub-sessions
-  in parallel on non-overlapping areas, and names the parallel workers in each prompt.
-- A worker follows `docs/worker-prompt.md`: one task, its own branch, strict red/green/refactor commits, runs all checks, rebases
-  on the latest `main`, pushes, reports. Blocked means: record why and stop. Never guess or work around a blocker.
-- The coordinator reviews every result before accepting it: reads `git log` (a `test:` commit with failure output precedes each
-  `feat:`/`fix:`, and a `refactor:` commit exists); reads the diff of any later `test:` commit that changes an assertion to
-  confirm it is an evidenced correction, not a loosening; runs the checks itself on `main`. A wrong order or a missing refactor
-  goes back to the worker with specific feedback; the coordinator does not patch it.
+## 6. Work items: beads
 
-## 6. Closing a session down (every worker, every time)
+This project tracks work in **beads** (`bd`), not GitHub issues. Run `bd prime` for the workflow.
 
-When your work is finished, do all of this, then stop and wait. Do not archive yourself.
+- **Beads live in the portfolio database at `~/beads`, shared by several projects.** `bd` is a wrapper
+  (`~/.local/bin/bd`) that runs the beads CLI in Docker against that database, whatever the current directory.
+  - **Run `bd` outside the Bash sandbox** (`dangerouslyDisableSandbox: true`), because Docker is unavailable inside it.
+    The same goes for every other command that needs Docker, including the checks in section 3.
+  - **Filter to this project** with `--label project:vtt` (`bd ready --label project:vtt`, `bd list --label project:vtt`).
+    All three vtt repos share the label; the bead says which repo it is for.
+  - **Add `-l project:vtt` on every `bd create`.**
+  - **Give new beads a readable id:** `vtt-<slug>`, where the slug says what the work is (for example
+    `vtt-security-upload-limits`). Children share their parent's slug as a prefix.
+    `bd create "Title" --id vtt-<slug> --force -t task -p 2 -l project:vtt` (the database prefix is `pf-`, so `--force`
+    is needed). `--id` can't be combined with `--parent`: create the bead, then `bd update <id> --parent <parent id>`.
+    Old ids (`vtt-x22` and so on) stay as they are, because commits and PR titles cite them.
+  - The old `vtt-beads` workspace (`JLCodeSource/vtt-beads`) is a retired archive. Never write to it.
+- Never commit `.beads/` or issue data into a code repo, and never open a beads-only PR.
+- **Every session syncs its own beads with `bd sync`** (not `bd dolt push`/`pull`): when it starts, after creating,
+  updating or closing beads, and as its **last action** before reporting ready for archival.
+- Every task has acceptance criteria, a priority and dependencies written in the bead. `bd show <id>` before you start.
+- Status flow: the coordinator sets `in_progress` when it dispatches a bead; the worker notes its PR number on the bead;
+  the coordinator closes the bead once the PR has merged.
+- Found something outside your task? Don't widen scope. File a bead (`bd create ... -l project:vtt --deps
+  discovered-from:<id>`) and report it.
 
-1. Close off anything necessary: docs, changelog, stray branches (local and remote: merged ones deleted, section 3) and temp files, bead status accurate.
-2. Raise follow-on beads for improvements to the system or platform and for wider refactorings that would warrant a bigger
-   change, each with acceptance criteria and a link to the bead it came from.
-3. `bd dolt push`.
-4. Send the coordinator a readiness report: task ID, outcome, commits, tests added, follow-on beads, what you checked and what
-   you did not, and an explicit statement that you are ready to be archived.
+## 7. Sessions and hardware
+
+- All sessions (coordinator and workers) run as **local Claude Code sessions on the maintainer's laptop**, started with
+  Remote Control so they can be followed from the Claude app.
+- **Models:** the coordinator runs on Opus. **Every worker session is started on Sonnet** (`claude-sonnet-5-5`).
+- **Parallelism:** at most three workers at once, in areas that don't overlap; at most two when any of them builds torch
+  images, runs diarization or runs real-model e2e, because everything runs on the laptop.
+- **GPU:** keep the 4 GB RTX A1000 in mind: models stay small and fast. Never run two GPU jobs at once.
+
+## 8. The coordinator
+
+- **Dispatching:** beads is the single source of truth. Dispatch only beads whose dependencies are closed, highest priority
+  first. Each worker's prompt (from `docs/worker-prompt.md`) names the other workers running at the same time and the
+  files each one owns.
+- **Integrating PRs:** the coordinator integrates workers' PRs one at a time, as an expert coder and code reviewer:
+  1. **Process:** read `git log` on the branch, cycle by cycle: `test:` (with failure output, or a characterisation test)
+     → `feat:`/`fix:` → `refactor:`. Send back a cycle with no `refactor:` at its end, or a `refactor:` that adds a stub
+     before its test. A follow-up `test:` that corrects the previous test is fine inside a cycle, before its
+     `feat:`/`fix:`. Don't fix process problems yourself: send them back with specific feedback.
+  2. **Tests:** read the diff of any later `test:` commit that changes an assertion, and confirm it corrects the test with
+     evidence rather than loosening it.
+  3. **Code:** review the diff for correctness, design, naming, error handling and test quality. A test that can't fail is
+     a finding.
+  4. **Integration:** assess whether the branch fits what `main` now holds, including PRs merged since it was cut: look for
+     duplication, clashing designs and shared code it should have reused. A small fix is made on the branch; a wider
+     refactoring becomes its own bead and runs through the same branch-and-PR flow.
+  5. **Checks:** merge the latest `origin/main` into the branch and run the full checks (section 3) yourself on that
+     merged result. Don't take the worker's word for it.
+  6. **Merge:** regular merge commit, delete the branch (section 5), close the bead, `bd sync`. If the review sent it back,
+     reopen the bead.
+- **Answer every worker message.** A worker that reports `blocked`, asks a question or sends a report is waiting on the
+  coordinator. At the start of every pass, and after dispatching or integrating anything, check each running worker for new
+  messages and reply to each one: an answer, a decision, PR feedback, or "wait, because <reason>". If it needs the user's
+  call, tell the worker so and put the question in your next report to the user. Never relay approvals between sessions:
+  only the user's own words approve.
+- **Leftover branches:** on every pass, check that no merged branch is left on the remote
+  (`git branch -r --merged origin/main`).
+- **Handoff notes:** record state on the epic being worked, appending, never overwriting:
+  `bd update <epic id> --append-notes "HANDOFF: <state, what is in flight, next steps>"`.
+- **Usage limit:** at 80% usage the coordinator writes a HANDOFF note, dispatches nothing new, and waits.
+- **Archiving:** tell the user when a worker is ready for archival, and archive it only once the user approves.
+
+## 9. Closing a session down (every session, every time)
+
+When your work is finished, do all of this, then stop and wait. Never archive yourself.
+
+1. Close off everything you opened: docs and changelog, the bead's status, scratch files, test servers and background jobs,
+   branches (merged ones deleted, section 5).
+2. Raise follow-on beads for improvements to the system or platform, wider refactorings that warrant a bigger change,
+   coverage gaps and out-of-scope bugs, each with acceptance criteria, a priority and a `discovered-from` link.
+3. **`bd sync` as your last action.**
+4. Report up the chain (worker → coordinator → user): what was done, what was verified and how, the PR link, the follow-ons
+   raised, and an explicit "ready for archival".
 5. Archiving happens only after the user approves. The coordinator asks; nobody archives on their own.
 
-## 7. Outward-facing actions need the user's explicit approval
+## 10. Outward-facing actions need the user's explicit approval
 
-Releases and tags, publishing packages or images, public PRs or issues on other projects, posting anywhere, changing
-repository visibility or settings, and spending money. A merge to this repo's `main` after green checks is fine.
+Releases and tags, publishing packages or versioned images, public PRs or issues on other projects, posting anywhere,
+changing repository visibility or settings, and spending money (including creating cloud resources). A merge to this
+repo's `main` after green checks and review is fine, including the automatic `edge` images CI builds from it.
