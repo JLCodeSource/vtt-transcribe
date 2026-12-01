@@ -19,11 +19,13 @@ Every cycle is exactly `test:` → `feat:`/`fix:` → `refactor:`, in that order
      Never put a stub in a `refactor:` commit of its own before the test.
 2. **`feat: <what>` or `fix: <what>`.** The smallest change that makes the test pass. The whole suite is green.
 3. **`refactor: <what>`.** Clean up while the tests stay green. Never skip this step, in any cycle.
-   - If the code you just touched needs nothing, look wider: neighbouring modules, shared helpers, duplicated test
-     setup. Make that broader refactor in its own commit.
-   - **Never make an empty commit.** A `refactor:` commit always changes code; `git commit --allow-empty` is not
-     allowed. If both your change and its neighbours are clean, look wider still (the tests' own setup, shared
-     helpers, naming, long functions) and make a real improvement, not churn.
+   - **Every `refactor:` fixes something real.** It need not relate to your change: if the code you just touched
+     is clean, look wider (neighbouring modules, shared helpers, duplicated test setup, naming, long functions) and fix
+     something there. Never an empty commit (`--allow-empty` is not allowed), and never churn for its own sake.
+   - **Hand a deep refactor up to the Opus coordinator.** If the refactor the code really needs is deeper than this
+     cycle should take on (a design change, several modules, shared code other work depends on), don't attempt it.
+     Describe it in the PR under "Refactor handed up": what needs changing, where, and why. The coordinator reviews it
+     in depth at integration and does it on the branch before merging; that commit closes the cycle.
    - `refactor:` commits only clean up code that already works. They never prepare for the next test.
 
 ## 2. Tests
@@ -146,8 +148,8 @@ This project tracks work in **beads** (`bd`), not GitHub issues. Run `bd prime` 
   files each one owns.
 - **Integrating PRs:** the coordinator integrates workers' PRs one at a time, as an expert coder and code reviewer:
   1. **Process:** read `git log` on the branch, cycle by cycle: `test:` (with failure output, or a characterisation test)
-     → `feat:`/`fix:` → `refactor:`. Send back a cycle with no `refactor:` at its end, or a `refactor:` that adds a stub
-     before its test. A follow-up `test:` that corrects the previous test is fine inside a cycle, before its
+     → `feat:`/`fix:` → `refactor:`. Send back a cycle with no `refactor:` at its end (unless its refactor was handed
+     up: see below), or a `refactor:` that adds a stub before its test. A follow-up `test:` that corrects the previous test is fine inside a cycle, before its
      `feat:`/`fix:`. Don't fix process problems yourself: send them back with specific feedback.
   2. **Tests:** read the diff of any later `test:` commit that changes an assertion, and confirm it corrects the test with
      evidence rather than loosening it.
@@ -156,6 +158,9 @@ This project tracks work in **beads** (`bd`), not GitHub issues. Run `bd prime` 
   4. **Integration:** assess whether the branch fits what `main` now holds, including PRs merged since it was cut: look for
      duplication, clashing designs and shared code it should have reused. A small fix is made on the branch; a wider
      refactoring becomes its own bead and runs through the same branch-and-PR flow.
+   - **Refactors handed up:** read the PR's "Refactor handed up" section, review that code in depth, and do the refactor
+     on the branch yourself before merging (tests stay green; same commit rules). If it is too large for this PR, raise
+     its own bead and send the cycle back for a smaller real refactor, so no merged cycle ends without one.
   5. **Checks:** merge the latest `origin/main` into the branch and run the full checks (section 3) yourself on that
      merged result. Don't take the worker's word for it.
   6. **Merge:** regular merge commit, delete the branch (section 5), close the bead, `bd sync`. If the review sent it back,

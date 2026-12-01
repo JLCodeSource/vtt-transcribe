@@ -29,8 +29,11 @@ coordinator fills in the task section below and starts the worker with it, **on 
    - Every cycle is `test:` → `feat:`/`fix:` → `refactor:`, so the branch reads test, feat, refactor, test, feat, refactor, …
    - The `test:` commit has the failure output in its body, and carries any stub the test needs to load. Never commit a
      stub or skeleton as a `refactor:` before its test.
-   - Every cycle ends with its own `refactor:` that changes code. Never use `--allow-empty`: if your change needs
-     nothing, refactor more widely (`AGENTS.md`, red, green, refactor).
+   - Every cycle ends with a `refactor:` that fixes something real, even if it is unrelated to your change (look
+     wider when your code is clean). Never use `--allow-empty`, and never churn.
+   - If the refactor the code needs is deeper than this task should take on, hand it up instead: describe it in the PR
+     under "Refactor handed up" (what, where and why). The Opus coordinator reviews it in depth and does it on the
+     branch before merging.
    - Characterisation tests (pinning what code does today) pass on arrival: say "Characterisation" in the body.
    - Several small cycles beat one big one.
 4. **Finish:**
@@ -63,6 +66,7 @@ Tests:      <test file::test name>, one per line
 Checks:     <each check from AGENTS.md section 3: pass/fail/not run (why)>
 Coverage:   <the area you changed: before -> after>
 New beads:  <id> <title — why it matters>, one per line, or "none"
+Handed up:  <refactor handed to the coordinator: what, where and why>, or "none"
 Closed off: <scratch and servers cleaned up, beads synced>
 Ready for archival: yes | no (<what is left>)
 ```
