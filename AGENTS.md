@@ -21,8 +21,9 @@ Every cycle is exactly `test:` → `feat:`/`fix:` → `refactor:`, in that order
 3. **`refactor: <what>`.** Clean up while the tests stay green. Never skip this step, in any cycle.
    - If the code you just touched needs nothing, look wider: neighbouring modules, shared helpers, duplicated test
      setup. Make that broader refactor in its own commit.
-   - If there is truly nothing to clean up, still close the cycle with `git commit --allow-empty` and a `refactor:`
-     subject. Its body says what you looked at and why it needs nothing.
+   - **Never make an empty commit.** A `refactor:` commit always changes code; `git commit --allow-empty` is not
+     allowed. If both your change and its neighbours are clean, look wider still (the tests' own setup, shared
+     helpers, naming, long functions) and make a real improvement, not churn.
    - `refactor:` commits only clean up code that already works. They never prepare for the next test.
 
 ## 2. Tests
