@@ -1,34 +1,36 @@
-# To get started with Dependabot version updates, you'll need to specify which
-# package ecosystems to update and where the package manifests are located.
-# Please see the documentation for more information:
-# https://docs.github.com/github/administering-a-repository/configuration-options-for-dependency-updates
-# https://containers.dev/guide/dependabot
-
+# Maintenance mode: security updates only (bead vtt-maintenance-mode).
+# open-pull-requests-limit: 0 switches off routine version-update PRs but keeps Dependabot security updates
+# (a repository setting), which still open PRs for advisories. Routine bumps are done by hand, deliberately:
+# the torch / torchaudio / torchcodec / pyannote.audio stack is pinned as a set and its images take a 19 minute GPU build.
 version: 2
 updates:
- - package-ecosystem: "devcontainers"
-   directory: "/"
-   schedule:
-     interval: weekly
- - package-ecosystem: "uv"
-   directory: "/"
-   schedule:
-     interval: "weekly"
-   ignore:
-     # torchcodec 0.14+ fails to load against torch 2.15 (libtorchcodec ABI); move with torch
-     - dependency-name: "torchcodec"
-       versions: [">=0.14.0"]
- - package-ecosystem: "github-actions"
-   directory: "/"
-   schedule:
-     interval: "monthly"
- - package-ecosystem: "docker"
-   directory: "/"
-   schedule:
-     interval: "monthly"
-   ignore:
-     # the images stay on Python 3.13 / Ubuntu 24.04; bump deliberately, not by bot
-     - dependency-name: "python"
-       update-types: ["version-update:semver-major", "version-update:semver-minor"]
-     - dependency-name: "ubuntu"
-       update-types: ["version-update:semver-major", "version-update:semver-minor"]
+  - package-ecosystem: "devcontainers"
+    directory: "/"
+    schedule:
+      interval: "monthly"
+    open-pull-requests-limit: 0
+  - package-ecosystem: "uv"
+    directory: "/"
+    schedule:
+      interval: "monthly"
+    open-pull-requests-limit: 0
+    ignore:
+      # torchcodec 0.14+ fails to load against torch 2.15 (libtorchcodec ABI); move with torch
+      - dependency-name: "torchcodec"
+        versions: [">=0.14.0"]
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "monthly"
+    open-pull-requests-limit: 0
+  - package-ecosystem: "docker"
+    directory: "/"
+    schedule:
+      interval: "monthly"
+    open-pull-requests-limit: 0
+    ignore:
+      # the images stay on Python 3.13 / Ubuntu 24.04; bump deliberately, not by bot
+      - dependency-name: "python"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      - dependency-name: "ubuntu"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
