@@ -90,7 +90,7 @@ jobs:
       
       - name: Extract metadata for base Docker image
         id: meta
-        uses: docker/metadata-action@v5
+        uses: docker/metadata-action@v6
         with:
           images: |
             ${{ env.REGISTRY_IMAGE }}
@@ -158,7 +158,7 @@ jobs:
       
       - name: Extract metadata for diarization Docker image
         id: meta
-        uses: docker/metadata-action@v5
+        uses: docker/metadata-action@v6
         with:
           images: |
             ${{ env.REGISTRY_IMAGE }}
@@ -244,7 +244,7 @@ jobs:
       
       - name: Extract metadata for diarization GPU Docker image
         id: meta
-        uses: docker/metadata-action@v5
+        uses: docker/metadata-action@v6
         with:
           images: |
             ${{ env.REGISTRY_IMAGE }}
