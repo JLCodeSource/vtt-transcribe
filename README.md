@@ -7,6 +7,12 @@ This repository provides a small CLI tool (`vtt`) and a set of helper
 functions for handling audio extraction, chunking large audio files, and
 formatting verbose JSON transcripts into readable timestamped output.
 
+## Status
+
+**Maintenance mode.** Security fixes and dependency security updates only; no new features are planned. Issues are welcome.
+
+- Latest release: [v0.6.2](https://github.com/JLCodeSource/vtt-transcribe/releases/tag/v0.6.2) (PyPI and Docker).
+
 ## Features
  - Extract audio from video files (writes `.mp3` by default) or transcribe audio directly (.mp3, .wav, .ogg, .m4a)
  - Automatic language detection using Whisper API
