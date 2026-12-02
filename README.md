@@ -13,6 +13,8 @@ formatting verbose JSON transcripts into readable timestamped output.
 
 - Latest release: [v0.6.2](https://github.com/JLCodeSource/vtt-transcribe/releases/tag/v0.6.2) (PyPI and Docker).
 
+How the three vtt repos build, publish and deploy, with diagrams: [ARCHITECTURE.md](https://github.com/JLCodeSource/vtt-transcribe-server/blob/main/docs/ARCHITECTURE.md) in vtt-transcribe-server.
+
 ## Features
  - Extract audio from video files (writes `.mp3` by default) or transcribe audio directly (.mp3, .wav, .ogg, .m4a)
  - Automatic language detection using Whisper API
