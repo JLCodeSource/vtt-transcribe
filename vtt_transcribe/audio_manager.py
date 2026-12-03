@@ -3,7 +3,15 @@
 import time
 from pathlib import Path
 
-from vtt_transcribe.ffmpeg import ffmpeg_timeout, has_audio_stream, media_arg, probe_duration, run_ffmpeg, timeout_for
+from vtt_transcribe.ffmpeg import (
+    ffmpeg_command,
+    ffmpeg_timeout,
+    has_audio_stream,
+    media_arg,
+    probe_duration,
+    run_ffmpeg,
+    timeout_for,
+)
 from vtt_transcribe.logging_config import get_logger
 
 # Constants
@@ -41,19 +49,7 @@ class AudioFileManager:
             return
 
         print(f"Extracting audio from {video_path} to {audio_path}...")
-        cmd = [
-            "ffmpeg",
-            "-nostdin",
-            "-v",
-            "error",
-            "-y",
-            "-i",
-            media_arg(video_path),
-            "-vn",
-            "-acodec",
-            AUDIO_CODEC,
-            media_arg(audio_path),
-        ]
+        cmd = ffmpeg_command("-y", "-i", media_arg(video_path), "-vn", "-acodec", AUDIO_CODEC, media_arg(audio_path))
         run_ffmpeg(cmd, timeout=timeout_for(video_path), action="extract audio", output=audio_path)
 
         duration = time.time() - start_time
@@ -108,22 +104,11 @@ class AudioFileManager:
 
         extract_start = time.time()
         length = end_time - start_time
-        cmd = [
-            "ffmpeg",
-            "-nostdin",
-            "-v",
-            "error",
+        cmd = ffmpeg_command(
             "-y",
-            "-ss",
-            f"{start_time:.3f}",
-            "-i",
-            media_arg(audio_path),
-            "-t",
-            f"{length:.3f}",
-            "-acodec",
-            AUDIO_CODEC,
-            media_arg(chunk_path),
-        ]
+            *("-ss", f"{start_time:.3f}", "-i", media_arg(audio_path)),
+            *("-t", f"{length:.3f}", "-acodec", AUDIO_CODEC, media_arg(chunk_path)),
+        )
         run_ffmpeg(cmd, timeout=ffmpeg_timeout(length), action="extract audio chunk", output=chunk_path)
 
         extract_duration = time.time() - extract_start

@@ -16,7 +16,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from vtt_transcribe.ffmpeg import media_arg, run_ffmpeg, timeout_for
+from vtt_transcribe.ffmpeg import ffmpeg_command, media_arg, run_ffmpeg, timeout_for
 from vtt_transcribe.logging_config import get_logger
 from vtt_transcribe.progress import ProgressCallback, format_clock, report
 from vtt_transcribe.transcriber import VideoTranscriber
@@ -57,7 +57,7 @@ def load_audio(path: Path) -> Any:
     """Decode any audio file to 16 kHz mono float32 with ffmpeg (already required by vtt)."""
     import numpy as np
 
-    cmd = ["ffmpeg", "-nostdin", "-v", "error", "-i", media_arg(path), "-f", "s16le", "-ac", "1", "-ar", str(SAMPLE_RATE), "-"]
+    cmd = ffmpeg_command("-i", media_arg(path), "-f", "s16le", "-ac", "1", "-ar", str(SAMPLE_RATE), "-")
     proc = run_ffmpeg(cmd, timeout=timeout_for(path), action=f"decode {path}")
     return np.frombuffer(proc.stdout, dtype=np.int16).astype(np.float32) / 32768.0
 

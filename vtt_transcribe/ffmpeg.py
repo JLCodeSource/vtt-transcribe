@@ -36,6 +36,11 @@ def media_arg(path: Path) -> str:
     return f"file:{path}"
 
 
+def ffmpeg_command(*args: str) -> list[str]:
+    """``ffmpeg`` with stdin disabled and only errors logged, followed by ``args``."""
+    return ["ffmpeg", "-nostdin", "-v", "error", *args]
+
+
 def run_ffmpeg(
     args: Sequence[str], *, timeout: float, action: str, output: Path | None = None
 ) -> subprocess.CompletedProcess[bytes]:
