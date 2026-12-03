@@ -27,7 +27,6 @@ classifiers = [
     "Typing :: Typed",
 ]
 dependencies = [
-    "moviepy>=2.2.1",
     "openai>=2.15.0",
     "python-dotenv>=1.0.0",
 ]
@@ -78,6 +77,7 @@ dev = [
     "hatch>=1.9.0",
     "mypy>=1.19.1",
     "nox[pbs]>=2024.4.15",
+    "numpy>=1.26",  # tests import it; moviepy used to pull it in for every install
     "pytest>=9.0.2",
     "pytest-cov>=7.0.0",
     "ruff>=0.14.14",
@@ -91,7 +91,7 @@ dev = [
 
 [tool.uv]
 override-dependencies = [
-    "pillow>=12.1.1",  # Security override for CVE-2026-25990 while moviepy metadata remains constrained
+    "pillow>=12.1.1",  # Security floor for CVE-2026-25990: pillow is still pulled in by matplotlib (pyannote extra)
 ]
 
 [tool.pytest.ini_options]

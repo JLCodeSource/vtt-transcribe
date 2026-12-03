@@ -17,6 +17,7 @@ DEFAULT_TIMEOUT = 600.0  # conversions whose input duration is unknown
 MIN_TIMEOUT = 60.0
 BASE_TIMEOUT = 30.0
 SECONDS_PER_MEDIA_SECOND = 1.0  # decoding runs far faster than real time, so real time is generous
+FFMPEG = "ffmpeg"  # the one binary name core runs; found on PATH only
 TIMEOUT_ENV = "VTT_FFMPEG_TIMEOUT"  # optional ceiling, in seconds, on every ffmpeg call
 
 
@@ -40,7 +41,7 @@ def media_arg(path: Path) -> str:
 
 def ffmpeg_command(*args: str) -> list[str]:
     """``ffmpeg`` with stdin disabled and only errors logged, followed by ``args``."""
-    return ["ffmpeg", "-nostdin", "-v", "error", *args]
+    return [FFMPEG, "-nostdin", "-v", "error", *args]
 
 
 def run_ffmpeg(
@@ -116,7 +117,7 @@ def _probe(path: Path, action: str) -> str:
 
     ffmpeg itself is used, not ffprobe, because some deployments (the server image) ship only a static ffmpeg.
     """
-    cmd = ["ffmpeg", "-nostdin", "-hide_banner", "-i", media_arg(path), "-t", "0", "-f", "null", "-"]
+    cmd = [FFMPEG, "-nostdin", "-hide_banner", "-i", media_arg(path), "-t", "0", "-f", "null", "-"]
     proc = run_ffmpeg(cmd, timeout=_capped(PROBE_TIMEOUT), action=action)
     return _text(proc.stderr).split("Stream mapping:", 1)[0].split("Output #", 1)[0]
 

@@ -37,8 +37,7 @@ How the three vtt repos build, publish and deploy, with diagrams: [ARCHITECTURE.
  - Speaker diarization extras require specific native wheels (torch==2.8.0) and pyannote packages that currently provide prebuilt wheels up to Python 3.13. Therefore, diarization is officially supported up to Python 3.13.
  - If you run on Python 3.14 and need diarization, you may need to build torch from source or use a compatible wheel; this is not recommended for general users.
 
- - **ffmpeg** (required for video/audio processing via moviepy)
- - moviepy (audio/video helpers)
+ - **ffmpeg** (required for video/audio processing; must be on PATH)
  - openai (Whisper API client)
  - faster-whisper (local Whisper engine, optional - requires the [local] extra)
  - sherpa-onnx (default speaker diarization backend, optional - requires the [sherpa] extra)

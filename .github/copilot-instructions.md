@@ -74,7 +74,7 @@ For full workflow details: `bd prime`
 
 ### Main Components (`main.py`)
 - **VideoTranscriber class**: Central orchestrator handling the entire pipeline
-- **Audio extraction**: Uses `moviepy.VideoFileClip` to extract MP3 audio (enforce `.mp3` extension)
+- **Audio extraction**: Runs `ffmpeg` (from PATH) through the bounded runner in `ffmpeg.py` to extract MP3 audio (enforce `.mp3` extension)
 - **Smart chunking**: For files >25MB, calculates optimal chunk duration using:
   - Formula: `(MAX_SIZE_MB / file_size_mb) * duration * 0.9` with 0.9 safety margin
   - Always rounds down to complete minutes (60s multiples) for clean timestamps

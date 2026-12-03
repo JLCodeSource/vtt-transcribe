@@ -2,7 +2,9 @@
 
 import subprocess
 import sys
+import tomllib
 from importlib.metadata import metadata
+from pathlib import Path
 
 from packaging.requirements import Requirement
 
@@ -121,3 +123,24 @@ def test_sherpa_extra_is_light_and_torch_free() -> None:
     assert "sherpa-onnx" in sherpa
     assert not sherpa & {"torch", "torchaudio", "torchcodec", "pyannote-audio", "pyannote.audio"}
     assert "sherpa-onnx" in names("diarization")
+
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def test_base_dependencies_exclude_moviepy_and_its_stack() -> None:
+    """Core runs ffmpeg itself, so the base install must not carry moviepy, imageio, imageio-ffmpeg or proglog."""
+    pyproject = tomllib.loads((ROOT / "pyproject.toml").read_text())
+    names = {Requirement(r).name for r in pyproject["project"]["dependencies"]}
+    assert not names & {"moviepy", "imageio", "imageio-ffmpeg", "proglog"}, names
+
+
+def test_ffmpeg_is_found_on_path_only() -> None:
+    """Characterisation: core never locates ffmpeg through moviepy or imageio-ffmpeg, only on PATH.
+
+    Dropping those packages therefore changes nothing for a CLI user: with no ffmpeg on PATH the startup check exits
+    with install instructions (see test_ffmpeg_check.py).
+    """
+    sources = "\n".join(p.read_text() for p in (ROOT / "vtt_transcribe").rglob("*.py"))
+    assert "moviepy" not in sources
+    assert "imageio" not in sources
