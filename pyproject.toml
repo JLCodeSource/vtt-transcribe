@@ -96,7 +96,13 @@ override-dependencies = [
 
 [tool.pytest.ini_options]
 filterwarnings = [
+    # Warnings are errors: a new warning fails the suite. Entries below relax this, later entries win.
+    "error",
+    # Third party: pyannote.audio warns while loading pretrained checkpoints (version and torch.load notices).
+    # Only seen with real models (the integration tests); nothing we can change, so ignored for that module only.
     "ignore::UserWarning:pyannote.audio.core.io",
+    # Third party: pyannote's statistics pooling warns about degrees of freedom on very short segments.
+    # Raised inside pyannote's own layer, not by our code; ignored for that module only.
     "ignore::UserWarning:pyannote.audio.models.blocks.pooling",
 ]
 markers = [
