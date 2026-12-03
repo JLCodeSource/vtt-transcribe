@@ -21,6 +21,13 @@ from vtt_transcribe.ffmpeg import (
     timeout_for,
 )
 
+
+@pytest.fixture(autouse=True)
+def _no_timeout_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Keep a VTT_FFMPEG_TIMEOUT set in the developer's shell out of these tests."""
+    monkeypatch.delenv(TIMEOUT_ENV, raising=False)
+
+
 CMD = ["ffmpeg", "-nostdin", "-i", "file:in.mp3", "out.wav"]
 
 
@@ -118,10 +125,6 @@ class TestRunFfmpeg:
 
 
 class TestFfmpegTimeout:
-    @pytest.fixture(autouse=True)
-    def _no_env(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        monkeypatch.delenv(TIMEOUT_ENV, raising=False)
-
     def test_unknown_duration_uses_default(self) -> None:
         assert ffmpeg_timeout(None) == DEFAULT_TIMEOUT
 
@@ -145,10 +148,6 @@ class TestFfmpegTimeout:
 
 
 class TestProbe:
-    @pytest.fixture(autouse=True)
-    def _no_env(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        monkeypatch.delenv(TIMEOUT_ENV, raising=False)
-
     def test_probe_duration_argument_list(self) -> None:
         with patch("subprocess.run", return_value=_ok(b"12.5\n")) as run:
             assert probe_duration(Path("in.mp4")) == 12.5
