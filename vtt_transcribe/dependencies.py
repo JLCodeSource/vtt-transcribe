@@ -1,6 +1,6 @@
 """System dependency checks for vtt-transcribe.
 
-This module validates that required external dependencies (ffmpeg, torch, pyannote)
+This module validates that required external dependencies (ffmpeg, sherpa-onnx, pyannote, faster-whisper)
 are installed before executing transcription workflows.
 """
 
@@ -8,6 +8,8 @@ import os
 import shutil
 import sys
 from importlib.util import find_spec
+
+from vtt_transcribe.ffmpeg import FFMPEG
 
 FFMPEG_INSTALL_HELP = """
 ffmpeg is required for audio extraction and processing.
@@ -26,7 +28,7 @@ def check_ffmpeg_installed() -> None:
 
     Exits with detailed installation instructions if it is not found.
     """
-    if shutil.which("ffmpeg") is None:
+    if shutil.which(FFMPEG) is None:
         print("\nError: ffmpeg is not installed or not in PATH.", file=sys.stderr)
         print(FFMPEG_INSTALL_HELP, file=sys.stderr)
         sys.exit(1)
