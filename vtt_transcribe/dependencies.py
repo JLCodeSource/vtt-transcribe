@@ -22,14 +22,12 @@ Installation instructions:
 
 
 def check_ffmpeg_installed() -> None:
-    """Check that ffmpeg and ffprobe (which ships with it) are installed and available in PATH.
+    """Check that ffmpeg is installed and available in PATH (ffprobe is not needed).
 
-    Exits with detailed installation instructions if either is not found.
+    Exits with detailed installation instructions if it is not found.
     """
-    missing = [tool for tool in ("ffmpeg", "ffprobe") if shutil.which(tool) is None]
-    if missing:
-        for tool in missing:
-            print(f"\nError: {tool} is not installed or not in PATH.", file=sys.stderr)
+    if shutil.which("ffmpeg") is None:
+        print("\nError: ffmpeg is not installed or not in PATH.", file=sys.stderr)
         print(FFMPEG_INSTALL_HELP, file=sys.stderr)
         sys.exit(1)
 

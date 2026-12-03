@@ -6,11 +6,12 @@ a timeout after which the process is killed, typed errors, and removal of any pa
 
 import math
 import os
+import re
 import subprocess
 from collections.abc import Sequence
 from pathlib import Path
 
-PROBE_TIMEOUT = 30.0  # ffprobe reads headers only
+PROBE_TIMEOUT = 30.0  # a probe reads headers only
 DEFAULT_TIMEOUT = 600.0  # conversions whose input duration is unknown
 MIN_TIMEOUT = 60.0
 BASE_TIMEOUT = 30.0
@@ -70,10 +71,14 @@ def run_ffmpeg(
         raise
     if proc.returncode != 0:
         _remove(output)
-        stderr = proc.stderr if isinstance(proc.stderr, str) else proc.stderr.decode(errors="replace")
-        msg = f"Failed to {action}: {stderr.strip()}"
+        msg = f"Failed to {action}: {_text(proc.stderr).strip()}"
         raise FFmpegError(msg)
     return proc
+
+
+def _text(data: bytes | str) -> str:
+    """Process output as text (test doubles sometimes hand back str)."""
+    return data if isinstance(data, str) else data.decode(errors="replace")
 
 
 def _remove(path: Path | None) -> None:
@@ -101,39 +106,39 @@ def _capped(timeout: float) -> float:
     return min(timeout, ceiling)
 
 
-def _ffprobe(path: Path, *args: str, action: str) -> str:
-    cmd = ["ffprobe", "-v", "error", *args, media_arg(path)]
+_DURATION = re.compile(r"^\s*Duration: (\d+):(\d{2}):(\d{2}(?:\.\d+)?)", re.MULTILINE)
+_AUDIO_STREAM = re.compile(r"^\s*Stream #\d+:\d+\S*: Audio:", re.MULTILINE)
+
+
+def _probe(path: Path, action: str) -> str:
+    """The input section of what ffmpeg reports about ``path``, from a bounded call that decodes nothing.
+
+    ffmpeg itself is used, not ffprobe, because some deployments (the server image) ship only a static ffmpeg.
+    """
+    cmd = ["ffmpeg", "-nostdin", "-hide_banner", "-i", media_arg(path), "-t", "0", "-f", "null", "-"]
     proc = run_ffmpeg(cmd, timeout=_capped(PROBE_TIMEOUT), action=action)
-    return proc.stdout.decode(errors="replace").strip()
+    return _text(proc.stderr).split("Stream mapping:", 1)[0].split("Output #", 1)[0]
 
 
 def probe_duration(path: Path) -> float:
-    """Duration of ``path`` in seconds, read by a bounded ffprobe call."""
-    out = _ffprobe(
-        path, "-show_entries", "format=duration", "-of", "default=noprint_wrappers=1:nokey=1", action="probe duration"
-    )
-    try:
-        duration = float(out)
-    except ValueError:
-        duration = math.nan
-    if not math.isfinite(duration) or duration < 0:
-        msg = f"Failed to probe duration of {path}: ffprobe returned {out!r}"
+    """Duration of ``path`` in seconds, read by a bounded ffmpeg probe."""
+    match = _DURATION.search(_probe(path, "probe duration"))
+    if match is None:
+        msg = f"Failed to probe duration of {path}: ffmpeg reported none"
         raise FFmpegError(msg)
-    return duration
+    hours, minutes, seconds = match.groups()
+    return int(hours) * 3600 + int(minutes) * 60 + float(seconds)
 
 
 def has_audio_stream(path: Path) -> bool:
-    """True if ``path`` has at least one audio stream, read by a bounded ffprobe call."""
-    out = _ffprobe(
-        path, "-select_streams", "a", "-show_entries", "stream=index", "-of", "csv=p=0", action="probe audio streams"
-    )
-    return bool(out)
+    """True if ``path`` has at least one audio stream, read by a bounded ffmpeg probe."""
+    return _AUDIO_STREAM.search(_probe(path, "probe audio streams")) is not None
 
 
 def timeout_for(path: Path) -> float:
     """Timeout for converting ``path``, scaled to its probed duration.
 
-    Falls back to the default when ffprobe can't read a duration (the conversion will report the real error), but a
+    Falls back to the default when the probe can't read a duration (the conversion will report the real error), but a
     probe that times out is raised: the input is already misbehaving.
     """
     try:
