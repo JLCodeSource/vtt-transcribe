@@ -31,9 +31,15 @@ def _no_timeout_env(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("VTT_FFMPEG_TIMEOUT", raising=False)
 
 
+@pytest.fixture
+def paths(tmp_path: Path) -> tuple[Path, Path]:
+    """(input, output) for a conversion; the input need not exist because ffmpeg is stubbed."""
+    return tmp_path / "in.mp3", tmp_path / "out.wav"
+
+
 class TestConvertToWav:
-    def test_bounded_argument_list(self, tmp_path: Path) -> None:
-        src, dst = tmp_path / "in.mp3", tmp_path / "out.wav"
+    def test_bounded_argument_list(self, paths: tuple[Path, Path]) -> None:
+        src, dst = paths
         done = SimpleNamespace(returncode=0, stdout=b"", stderr=b"")
         with patch("subprocess.run", side_effect=[PROBE, done]) as run:
             SpeakerLabeler()._convert_to_wav(src, dst)
@@ -55,8 +61,8 @@ class TestConvertToWav:
         ]
         assert run.call_args.kwargs["timeout"] == 330.0
 
-    def test_timeout_raises_and_removes_partial_output(self, tmp_path: Path) -> None:
-        src, dst = tmp_path / "in.mp3", tmp_path / "out.wav"
+    def test_timeout_raises_and_removes_partial_output(self, paths: tuple[Path, Path]) -> None:
+        src, dst = paths
 
         def hang(*_a: object, **_k: object) -> None:
             dst.write_bytes(b"partial")
@@ -66,8 +72,8 @@ class TestConvertToWav:
             SpeakerLabeler()._convert_to_wav(src, dst)
         assert not dst.exists()
 
-    def test_failure_removes_partial_output(self, tmp_path: Path) -> None:
-        src, dst = tmp_path / "in.mp3", tmp_path / "out.wav"
+    def test_failure_removes_partial_output(self, paths: tuple[Path, Path]) -> None:
+        src, dst = paths
 
         def fail(*_a: object, **_k: object) -> SimpleNamespace:
             dst.write_bytes(b"partial")
