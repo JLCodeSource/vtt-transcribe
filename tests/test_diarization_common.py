@@ -1,6 +1,7 @@
 """Tests for the backend-independent WAV conversion in diarization_common."""
 
 import subprocess
+from collections.abc import Callable
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -11,6 +12,18 @@ from vtt_transcribe.diarization_common import SpeakerLabeler
 from vtt_transcribe.ffmpeg import FFmpegTimeoutError
 
 PROBE = SimpleNamespace(returncode=0, stdout=b"300\n", stderr=b"")
+
+
+def _probe_then(convert: Callable[..., object]) -> Callable[..., object]:
+    """subprocess.run stub: answer the ffprobe call, hand the ffmpeg call to ``convert``.
+
+    (A callable inside a side_effect *list* is returned, not called, so the two calls are told apart by argv[0].)
+    """
+
+    def run(cmd: list[str], **kwargs: object) -> object:
+        return PROBE if cmd[0] == "ffprobe" else convert(cmd, **kwargs)
+
+    return run
 
 
 @pytest.fixture(autouse=True)
@@ -49,7 +62,7 @@ class TestConvertToWav:
             dst.write_bytes(b"partial")
             raise subprocess.TimeoutExpired(["ffmpeg"], 330)
 
-        with patch("subprocess.run", side_effect=[PROBE, hang]), pytest.raises(FFmpegTimeoutError):
+        with patch("subprocess.run", side_effect=_probe_then(hang)), pytest.raises(FFmpegTimeoutError):
             SpeakerLabeler()._convert_to_wav(src, dst)
         assert not dst.exists()
 
@@ -61,7 +74,7 @@ class TestConvertToWav:
             return SimpleNamespace(returncode=1, stdout=b"", stderr=b"Invalid data")
 
         with (
-            patch("subprocess.run", side_effect=[PROBE, fail]),
+            patch("subprocess.run", side_effect=_probe_then(fail)),
             pytest.raises(RuntimeError, match="Failed to convert to WAV: Invalid data"),
         ):
             SpeakerLabeler()._convert_to_wav(src, dst)
