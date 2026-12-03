@@ -90,7 +90,7 @@ dev = [
 
 [tool.uv]
 override-dependencies = [
-    "pillow>=12.1.1",  # Security override for CVE-2026-25990 while moviepy metadata remains constrained
+    "pillow>=12.1.1",  # Security floor for CVE-2026-25990: pillow is still pulled in by matplotlib (pyannote extra)
 ]
 
 [tool.pytest.ini_options]

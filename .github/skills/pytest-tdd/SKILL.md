@@ -78,7 +78,7 @@ def test_chunking_respects_minutes(self) -> None:
 
 ## Mocking Rules
 
-- **Only mock external APIs & slow I/O**: OpenAI, moviepy file ops, filesystem
+- **Only mock external APIs & slow I/O**: OpenAI, ffmpeg calls, filesystem
 - **Prefer real implementations** for testable logic
 - **Patch path**: Always use `patch("vtt.main.OpenAI")`, etc.
 - **Type ignores**: Use `# type: ignore[...]` only for test doubles

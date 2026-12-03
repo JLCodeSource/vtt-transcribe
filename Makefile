@@ -7,7 +7,7 @@ PIP ?= pip
 help:
 	@echo "Available installation targets:"
 	@echo "  install-uv             - Install uv package manager only"
-	@echo "  install-base           - Install base dependencies only (moviepy, openai, python-dotenv)"
+	@echo "  install-base           - Install base dependencies only (openai, python-dotenv)"
 	@echo "  install-diarization-cpu - Install diarization with CPU-only torch (faster install, CPU inference)"
 	@echo "  install-diarization-gpu - Install diarization with GPU torch (CUDA support for faster inference)"
 	@echo "  install-diarization    - Install diarization (alias for install-diarization-gpu; GPU by default)"
@@ -60,7 +60,7 @@ install-base: install-uv
 		echo "Creating new virtual environment..."; \
 		uv venv --clear; \
 	fi
-	@echo "Installing base dependencies (moviepy, openai, python-dotenv)..."
+	@echo "Installing base dependencies (openai, python-dotenv)..."
 	@uv sync
 	@echo "Base dependencies installed successfully!"
 

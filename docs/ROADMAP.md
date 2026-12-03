@@ -31,7 +31,7 @@ Objective: add local-only Whisper processing for offline and air-gapped environm
   - Bundled ffmpeg / PyInstaller single executable (optional)
 
 **Why deferred to 0.5.0:**
-- Local Whisper processing requires ffmpeg v8+, but current ecosystem tools (moviepy with imageio-ffmpeg and pyannote) don't yet support v8
+- Local Whisper processing requires ffmpeg v8+, but current ecosystem tools (imageio-ffmpeg and pyannote) don't yet support v8
 - This allows time for upstream dependencies to mature
 - The 0.4.0 API layer provides a natural integration point for plugging in local models later
 
