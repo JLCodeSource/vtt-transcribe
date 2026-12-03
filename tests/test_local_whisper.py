@@ -124,19 +124,52 @@ class TestHelpers:
         import numpy as np
 
         pcm = np.array([0, 16384, -32768], dtype=np.int16).tobytes()
-        with patch(
-            "vtt_transcribe.local_whisper.subprocess.run", return_value=SimpleNamespace(returncode=0, stdout=pcm, stderr=b"")
-        ):
+        with patch("subprocess.run", return_value=SimpleNamespace(returncode=0, stdout=pcm, stderr=b"")):
             out = load_audio(audio)
         assert out.tolist() == [0.0, 0.5, -1.0]
 
     def test_load_audio_ffmpeg_failure(self, audio: Path) -> None:
         with (
             patch(
-                "vtt_transcribe.local_whisper.subprocess.run",
+                "subprocess.run",
                 return_value=SimpleNamespace(returncode=1, stdout=b"", stderr=b"bad"),
             ),
             pytest.raises(RuntimeError, match="bad"),
+        ):
+            load_audio(audio)
+
+    def test_load_audio_is_a_bounded_argument_list(self, audio: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.delenv("VTT_FFMPEG_TIMEOUT", raising=False)
+        probe = SimpleNamespace(returncode=0, stdout=b"120\n", stderr=b"")
+        decode = SimpleNamespace(returncode=0, stdout=b"", stderr=b"")
+        with patch("subprocess.run", side_effect=[probe, decode]) as run:
+            load_audio(audio)
+        assert run.call_args.args[0] == [
+            "ffmpeg",
+            "-nostdin",
+            "-v",
+            "error",
+            "-i",
+            f"file:{audio}",
+            "-f",
+            "s16le",
+            "-ac",
+            "1",
+            "-ar",
+            "16000",
+            "-",
+        ]
+        assert run.call_args.kwargs["timeout"] == 150.0
+
+    def test_load_audio_timeout_raises_typed_error(self, audio: Path) -> None:
+        import subprocess
+
+        from vtt_transcribe.ffmpeg import FFmpegTimeoutError
+
+        probe = SimpleNamespace(returncode=0, stdout=b"1\n", stderr=b"")
+        with (
+            patch("subprocess.run", side_effect=[probe, subprocess.TimeoutExpired(["ffmpeg"], 60)]),
+            pytest.raises(FFmpegTimeoutError),
         ):
             load_audio(audio)
 
