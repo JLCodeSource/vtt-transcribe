@@ -301,7 +301,7 @@ class TestGetAudioDuration:
         assert duration == 120.5
         [(cmd, _)] = fake_ffmpeg.calls
         assert is_probe(cmd)
-        assert cmd[-1] == "file:audio.mp3"
+        assert cmd[cmd.index("-i") + 1] == "file:audio.mp3"
 
 
 class TestCalculateChunkParams:

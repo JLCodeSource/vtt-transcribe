@@ -63,7 +63,7 @@ class TestAudioFileManager:
         assert AudioFileManager.get_duration(audio_path) == 120.5
         [(cmd, kwargs)] = fake_ffmpeg.calls
         assert is_probe(cmd)
-        assert cmd[-1] == f"file:{audio_path}"
+        assert cmd[cmd.index("-i") + 1] == f"file:{audio_path}"
         assert kwargs["timeout"] == 30.0
 
     def test_extract_chunk(self, tmp_path: Path, fake_ffmpeg: FakeFFmpeg) -> None:
