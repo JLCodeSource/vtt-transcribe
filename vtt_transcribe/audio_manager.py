@@ -3,9 +3,7 @@
 import time
 from pathlib import Path
 
-from moviepy.audio.io.AudioFileClip import AudioFileClip
-from moviepy.video.io.VideoFileClip import VideoFileClip
-
+from vtt_transcribe.ffmpeg import ffmpeg_timeout, has_audio_stream, media_arg, probe_duration, run_ffmpeg, timeout_for
 from vtt_transcribe.logging_config import get_logger
 
 # Constants
@@ -37,14 +35,26 @@ class AudioFileManager:
             return
 
         start_time = time.time()
-        with VideoFileClip(str(video_path)) as video_clip:
-            if video_clip.audio is None:
-                logger.warning("No audio track found in video", extra={"video_path": str(video_path)})
-                print(f"Warning: No audio track found in {video_path}")
-                return
+        if not has_audio_stream(video_path):
+            logger.warning("No audio track found in video", extra={"video_path": str(video_path)})
+            print(f"Warning: No audio track found in {video_path}")
+            return
 
-            print(f"Extracting audio from {video_path} to {audio_path}...")
-            video_clip.audio.write_audiofile(str(audio_path), codec=AUDIO_CODEC, logger=None)
+        print(f"Extracting audio from {video_path} to {audio_path}...")
+        cmd = [
+            "ffmpeg",
+            "-nostdin",
+            "-v",
+            "error",
+            "-y",
+            "-i",
+            media_arg(video_path),
+            "-vn",
+            "-acodec",
+            AUDIO_CODEC,
+            media_arg(audio_path),
+        ]
+        run_ffmpeg(cmd, timeout=timeout_for(video_path), action="extract audio", output=audio_path)
 
         duration = time.time() - start_time
         audio_size = audio_path.stat().st_size if audio_path.exists() else 0
@@ -68,8 +78,7 @@ class AudioFileManager:
             Duration in seconds.
         """
         logger.debug("Getting audio duration", extra={"audio_path": str(audio_path)})
-        with AudioFileClip(str(audio_path)) as audio_clip:
-            duration = float(audio_clip.duration)
+        duration = probe_duration(audio_path)
         logger.debug("Audio duration retrieved", extra={"duration_seconds": duration})
         return duration
 
@@ -98,9 +107,24 @@ class AudioFileManager:
         )
 
         extract_start = time.time()
-        with AudioFileClip(str(audio_path)) as audio_clip:
-            chunk = audio_clip.subclipped(start_time, end_time)
-            chunk.write_audiofile(str(chunk_path), codec=AUDIO_CODEC, logger=None)
+        length = end_time - start_time
+        cmd = [
+            "ffmpeg",
+            "-nostdin",
+            "-v",
+            "error",
+            "-y",
+            "-ss",
+            f"{start_time:.3f}",
+            "-i",
+            media_arg(audio_path),
+            "-t",
+            f"{length:.3f}",
+            "-acodec",
+            AUDIO_CODEC,
+            media_arg(chunk_path),
+        ]
+        run_ffmpeg(cmd, timeout=ffmpeg_timeout(length), action="extract audio chunk", output=chunk_path)
 
         extract_duration = time.time() - extract_start
         chunk_size = chunk_path.stat().st_size if chunk_path.exists() else 0
