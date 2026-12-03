@@ -86,19 +86,19 @@ class SpeakerDiarizer(SpeakerLabeler):
     def _load_pipeline(self) -> Pipeline:
         """Lazy load the diarization pipeline and move to device."""
         if self.pipeline is None:
-            # Suppress TF32 reproducibility warning from pyannote
-            # TF32 is disabled by pyannote for accuracy/reproducibility
-            warnings.filterwarnings(
-                "ignore",
-                category=UserWarning,
-                module="pyannote.audio.utils.reproducibility",
-                message=".*TF32.*",
-            )
-
-            self.pipeline = Pipeline.from_pretrained(
-                DEFAULT_DIARIZATION_MODEL,
-                token=self.hf_token,
-            )
+            # Suppress the TF32 reproducibility warning from pyannote (it disables TF32 on purpose), but only
+            # while loading: a bare filterwarnings() call would change the process-wide filters for good.
+            with warnings.catch_warnings():
+                warnings.filterwarnings(
+                    "ignore",
+                    category=UserWarning,
+                    module="pyannote.audio.utils.reproducibility",
+                    message=".*TF32.*",
+                )
+                self.pipeline = Pipeline.from_pretrained(
+                    DEFAULT_DIARIZATION_MODEL,
+                    token=self.hf_token,
+                )
             # Resolve and set device
             resolved_device = resolve_device(self.device)
             device = torch.device(resolved_device)
