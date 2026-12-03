@@ -27,7 +27,6 @@ classifiers = [
     "Typing :: Typed",
 ]
 dependencies = [
-    "moviepy>=2.2.1",
     "openai>=2.15.0",
     "python-dotenv>=1.0.0",
 ]
