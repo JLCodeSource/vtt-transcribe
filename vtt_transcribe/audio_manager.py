@@ -145,15 +145,11 @@ class AudioFileManager:
         chunks = AudioFileManager.find_chunks(audio_path)
         logger.info("Starting audio cleanup", extra={"audio_path": str(audio_path), "chunk_count": len(chunks)})
 
-        # Delete main audio file
         if audio_path.exists():
             audio_path.unlink()
             logger.debug("Deleted main audio file", extra={"path": str(audio_path)})
-
-        # Delete all chunks
-        for chunk in AudioFileManager.find_chunks(audio_path):
-            if chunk.exists():
-                chunk.unlink()
+        for chunk in chunks:
+            chunk.unlink(missing_ok=True)
 
     @staticmethod
     def cleanup_chunks_only(audio_path: Path) -> None:
@@ -163,5 +159,4 @@ class AudioFileManager:
             audio_path: Path to main audio file.
         """
         for chunk in AudioFileManager.find_chunks(audio_path):
-            if chunk.exists():
-                chunk.unlink()
+            chunk.unlink(missing_ok=True)
