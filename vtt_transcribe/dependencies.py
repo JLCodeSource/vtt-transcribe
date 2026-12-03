@@ -9,6 +9,17 @@ import shutil
 import sys
 from importlib.util import find_spec
 
+FFMPEG_INSTALL_HELP = """
+ffmpeg is required for audio extraction and processing.
+
+Installation instructions:
+  • Ubuntu/Debian: sudo apt-get install ffmpeg
+  • macOS (Homebrew): brew install ffmpeg
+  • Windows (Chocolatey): choco install ffmpeg
+  • Windows (Scoop): scoop install ffmpeg
+  • Or download from: https://ffmpeg.org/download.html
+"""
+
 
 def check_ffmpeg_installed() -> None:
     """Check that ffmpeg and ffprobe (which ships with it) are installed and available in PATH.
@@ -19,16 +30,7 @@ def check_ffmpeg_installed() -> None:
     if missing:
         for tool in missing:
             print(f"\nError: {tool} is not installed or not in PATH.", file=sys.stderr)
-        print(
-            "\nffmpeg is required for audio extraction and processing.",
-            file=sys.stderr,
-        )
-        print("\nInstallation instructions:", file=sys.stderr)
-        print("  • Ubuntu/Debian: sudo apt-get install ffmpeg", file=sys.stderr)
-        print("  • macOS (Homebrew): brew install ffmpeg", file=sys.stderr)
-        print("  • Windows (Chocolatey): choco install ffmpeg", file=sys.stderr)
-        print("  • Windows (Scoop): scoop install ffmpeg", file=sys.stderr)
-        print("  • Or download from: https://ffmpeg.org/download.html\n", file=sys.stderr)
+        print(FFMPEG_INSTALL_HELP, file=sys.stderr)
         sys.exit(1)
 
 
