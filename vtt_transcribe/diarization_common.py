@@ -15,6 +15,7 @@ import sys
 import time
 from pathlib import Path
 
+from vtt_transcribe.ffmpeg import FFmpegError, media_arg, run_ffmpeg, timeout_for
 from vtt_transcribe.logging_config import get_logger
 from vtt_transcribe.progress import ProgressCallback, report
 
@@ -117,9 +118,7 @@ class SpeakerLabeler:
             raise
 
     def _convert_to_wav(self, input_path: Path, output_path: Path) -> None:
-        """Convert audio file to WAV format using ffmpeg."""
-        import subprocess
-
+        """Convert audio file to WAV format with a bounded ffmpeg call; a partial output is removed on failure."""
         logger.info(
             "Converting audio to WAV format",
             extra={
@@ -130,27 +129,25 @@ class SpeakerLabeler:
 
         cmd = [
             "ffmpeg",
+            "-nostdin",
             "-loglevel",
             "error",
+            "-y",  # Overwrite output file
             "-i",
-            str(input_path),
+            media_arg(input_path),
             "-acodec",
             "pcm_s16le",
             "-ar",
             "16000",
             "-ac",
             "1",
-            "-y",  # Overwrite output file
-            str(output_path),
+            media_arg(output_path),
         ]
-        result = subprocess.run(cmd, capture_output=True, text=True, check=False)  # noqa: S603
-        if result.returncode != 0:
-            logger.error(
-                "WAV conversion failed",
-                extra={"error": result.stderr},
-            )
-            msg = f"Failed to convert to WAV: {result.stderr}"
-            raise RuntimeError(msg)
+        try:
+            run_ffmpeg(cmd, timeout=timeout_for(input_path), action="convert to WAV", output=output_path)
+        except FFmpegError as e:
+            logger.error("WAV conversion failed", extra={"error": str(e)})
+            raise
 
         logger.info("WAV conversion successful")
 
