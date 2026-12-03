@@ -65,7 +65,7 @@ uv run pytest -q -W error --cov=vtt_transcribe
 Without torch installed, about 41 pyannote tests cannot run locally; CI (with torch) is the arbiter for those. Say so in your
 report instead of ignoring them. Run in a `python:3.12-slim` container if the host lacks `uv` (needs `ffmpeg`, `libatomic1`).
 
-`pytest -W error` currently fails (a warning in the first CLI test). Tracked as `vtt-9ee`; do not add new warnings.
+Warnings are errors: `pyproject.toml` puts `error` first in pytest's `filterwarnings`, so plain `pytest` enforces it. Never add a warning; a third-party one gets a narrow `ignore` entry with a comment saying why.
 
 Run Docker-based checks outside the Bash sandbox.
 
