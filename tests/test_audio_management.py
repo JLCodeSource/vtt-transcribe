@@ -1,45 +1,20 @@
 """Tests for audio file management: force overwrite, keep/delete functionality."""
 
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, cast
 from unittest.mock import MagicMock, patch
 
 import pytest
 
+from tests.conftest import FakeFFmpeg
 from vtt_transcribe.transcriber import VideoTranscriber
 
-# Patch moviepy for all tests in this module to avoid file operations
-pytestmark = pytest.mark.usefixtures("mock_audio_operations")
+# Stub ffmpeg for all tests in this module to avoid real conversions
+pytestmark = pytest.mark.usefixtures("fake_ffmpeg")
 
 
 if TYPE_CHECKING:
     from openai.types.audio.transcription_verbose import TranscriptionVerbose
-
-
-@pytest.fixture(autouse=True)
-def mock_audio_operations() -> Any:
-    """Mock AudioFileClip and VideoFileClip to avoid actual file operations."""
-    with (
-        patch("vtt_transcribe.audio_manager.AudioFileClip") as mock_audio,
-        patch("vtt_transcribe.audio_manager.VideoFileClip") as mock_video,
-    ):
-        # Setup audio mock with subclipped method
-        mock_audio_instance = MagicMock()
-        mock_audio_instance.duration = 120.0
-        mock_chunk = MagicMock()
-        mock_audio_instance.subclipped.return_value = mock_chunk
-        mock_audio_instance.__enter__.return_value = mock_audio_instance
-        mock_audio_instance.__exit__.return_value = None
-        mock_audio.return_value = mock_audio_instance
-
-        # Setup video mock
-        mock_video_instance = MagicMock()
-        mock_video_instance.audio = MagicMock()
-        mock_video_instance.__enter__.return_value = mock_video_instance
-        mock_video_instance.__exit__.return_value = None
-        mock_video.return_value = mock_video_instance
-
-        yield
 
 
 class TestFindExistingChunks:
@@ -468,47 +443,33 @@ class TestForceOverwriteWithExistingChunks:
 class TestExtractAudioChunkWithCustomPath:
     """Test extract_audio_chunk with custom audio output paths."""
 
-    def test_extract_chunk_with_custom_audio_path(self, tmp_path: Path) -> None:
+    def test_extract_chunk_with_custom_audio_path(self, tmp_path: Path, fake_ffmpeg: FakeFFmpeg) -> None:
         """Should create chunks with custom audio filename in custom directory."""
-        # Given custom audio path in subdirectory and mocked AudioFileClip
-        with (
-            patch("vtt_transcribe.transcriber.OpenAI"),
-            patch("vtt_transcribe.audio_manager.AudioFileClip") as mock_audio_class,
-        ):
-            mock_audio_instance = MagicMock()
-            mock_chunk = MagicMock()
-            mock_audio_instance.subclipped.return_value = mock_chunk
-            mock_audio_instance.__enter__.return_value = mock_audio_instance
-            mock_audio_instance.__exit__.return_value = None
-            mock_audio_class.return_value = mock_audio_instance
+        # Given custom audio path in subdirectory
+        custom_dir = tmp_path / "audio_files" / "custom_location"
+        custom_dir.mkdir(parents=True, exist_ok=True)
 
-            # Create custom subdirectory
-            custom_dir = tmp_path / "audio_files" / "custom_location"
-            custom_dir.mkdir(parents=True, exist_ok=True)
+        # Use custom audio filename
+        audio_path = custom_dir / "my_custom_audio.mp3"
+        audio_path.touch()
 
-            # Use custom audio filename
-            audio_path = custom_dir / "my_custom_audio.mp3"
-            audio_path.touch()
-
+        with patch("vtt_transcribe.transcriber.OpenAI"):
             transcriber = VideoTranscriber("key")
             # When extract_audio_chunk is called with custom audio path
             chunk_path = transcriber.extract_audio_chunk(audio_path, 0.0, 60.0, 0)
 
-            # Then chunk is created with custom filename in same directory
-            assert chunk_path.parent == custom_dir
-            assert chunk_path.name == "my_custom_audio_chunk0.mp3"
-            mock_audio_instance.subclipped.assert_called_once_with(0.0, 60.0)
-            mock_chunk.write_audiofile.assert_called_once()
+        # Then chunk is created with custom filename in same directory, cut from 0 s for 60 s
+        assert chunk_path.parent == custom_dir
+        assert chunk_path.name == "my_custom_audio_chunk0.mp3"
+        [(cmd, _)] = fake_ffmpeg.ffmpeg_calls
+        assert cmd[cmd.index("-ss") + 1] == "0.000"
+        assert cmd[cmd.index("-t") + 1] == "60.000"
+        assert cmd[-1] == f"file:{chunk_path}"
 
     def test_extract_multiple_chunks_with_custom_path(self, tmp_path: Path) -> None:
         """Should create sequentially numbered chunks with custom audio path."""
         # Given custom audio path and multiple chunk extractions
-        with patch("vtt_transcribe.transcriber.OpenAI"), patch("vtt_transcribe.audio_manager.AudioFileClip") as mock_audio:
-            mock_audio_instance = MagicMock()
-            mock_chunk = MagicMock()
-            mock_audio_instance.subclipped.return_value = mock_chunk
-            mock_audio.return_value = mock_audio_instance
-
+        with patch("vtt_transcribe.transcriber.OpenAI"):
             custom_dir = tmp_path / "my_audio_output"
             custom_dir.mkdir(parents=True, exist_ok=True)
 

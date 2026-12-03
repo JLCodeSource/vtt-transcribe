@@ -850,10 +850,11 @@ class TestWAVConversionFallback:
             f1.write(b"fake_mp3")
 
         try:
-            # Mock subprocess to succeed
+            # Mock subprocess to succeed; a real run with captured output always has bytes stdout
             mock_result = Mock()
             mock_result.returncode = 0
-            mock_result.stderr = ""
+            mock_result.stdout = b""
+            mock_result.stderr = b""
 
             with patch("subprocess.run", return_value=mock_result):
                 diarizer._convert_to_wav(input_path, output_path)

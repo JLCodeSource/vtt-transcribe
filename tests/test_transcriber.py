@@ -7,6 +7,8 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
+from tests.conftest import FakeFFmpeg, is_probe
+
 if TYPE_CHECKING:
     from openai.types.audio.transcription_verbose import TranscriptionVerbose
 
@@ -213,111 +215,93 @@ class TestTranscriptFileExtensionHandling:
 class TestExtractAudio:
     """Test audio extraction."""
 
-    def test_extract_audio_file_not_exists(self, tmp_path: Path) -> None:
+    def test_extract_audio_file_not_exists(self, tmp_path: Path, fake_ffmpeg: FakeFFmpeg) -> None:
         """Should extract audio when file doesn't exist."""
-        # Given video file and mocked VideoFileClip
+        # Given video file and stubbed ffmpeg
         video_path = tmp_path / "video.mp4"
         video_path.touch()
         audio_path = tmp_path / "audio.mp3"
 
-        with (
-            patch("vtt_transcribe.transcriber.OpenAI"),
-            patch("vtt_transcribe.audio_manager.VideoFileClip") as mock_video_class,
-        ):
-            mock_video_instance = MagicMock()
-            mock_video_instance.audio = MagicMock()
-            mock_video_instance.__enter__.return_value = mock_video_instance
-            mock_video_instance.__exit__.return_value = None
-            mock_video_class.return_value = mock_video_instance
-
+        with patch("vtt_transcribe.transcriber.OpenAI"):
             transcriber = VideoTranscriber("key")
             # When extract_audio is called with non-existent audio_path
             transcriber.extract_audio(video_path, audio_path, force=False)
 
-            # Then VideoFileClip is created and audio is written using context manager
-            mock_video_class.assert_called_once_with(str(video_path))
-            mock_video_instance.audio.write_audiofile.assert_called_once()
+        # Then ffmpeg reads the video and writes the audio
+        [(cmd, _)] = fake_ffmpeg.ffmpeg_calls
+        assert f"file:{video_path}" in cmd
+        assert cmd[-1] == f"file:{audio_path}"
+        assert audio_path.exists()
 
-    def test_extract_audio_file_exists_no_force(self, tmp_path: Path) -> None:
+    def test_extract_audio_file_exists_no_force(self, tmp_path: Path, fake_ffmpeg: FakeFFmpeg) -> None:
         """Should skip extraction when file exists and force=False."""
-        # Given existing audio file and mocked VideoFileClip
+        # Given existing audio file and stubbed ffmpeg
         video_path = tmp_path / "video.mp4"
         video_path.touch()
         audio_path = tmp_path / "audio.mp3"
         audio_path.write_text("dummy")
 
-        with patch("vtt_transcribe.transcriber.OpenAI"), patch("vtt_transcribe.audio_manager.VideoFileClip") as mock_video:
+        with patch("vtt_transcribe.transcriber.OpenAI"):
             transcriber = VideoTranscriber("key")
             with patch("builtins.print"):
                 # When extract_audio is called with existing file and force=False
                 transcriber.extract_audio(video_path, audio_path, force=False)
 
-            # Then VideoFileClip is not called (extraction skipped)
-            mock_video.assert_not_called()
+        # Then ffmpeg is not run (extraction skipped)
+        assert fake_ffmpeg.calls == []
 
-    def test_extract_audio_file_exists_with_force(self, tmp_path: Path) -> None:
+    def test_extract_audio_file_exists_with_force(self, tmp_path: Path, fake_ffmpeg: FakeFFmpeg) -> None:
         """Should extract when force=True even if file exists."""
-        # Given existing audio file and mocked VideoFileClip
+        # Given existing audio file and stubbed ffmpeg
         video_path = tmp_path / "video.mp4"
         video_path.touch()
         audio_path = tmp_path / "audio.mp3"
         audio_path.write_text("dummy")
 
-        with patch("vtt_transcribe.transcriber.OpenAI"), patch("vtt_transcribe.audio_manager.VideoFileClip") as mock_video:
-            mock_video_instance = MagicMock()
-            mock_video_instance.audio = MagicMock()
-            mock_video.return_value = mock_video_instance
-
+        with patch("vtt_transcribe.transcriber.OpenAI"):
             transcriber = VideoTranscriber("key")
             # When extract_audio is called with force=True
             transcriber.extract_audio(video_path, audio_path, force=True)
 
-            # Then VideoFileClip is called despite existing file
-            mock_video.assert_called_once()
+        # Then ffmpeg runs despite the existing file
+        assert len(fake_ffmpeg.ffmpeg_calls) == 1
+        assert audio_path.read_bytes() == b"audio"
 
-    def test_extract_audio_no_audio_track(self, tmp_path: Path) -> None:
+    def test_extract_audio_no_audio_track(self, tmp_path: Path, fake_ffmpeg: FakeFFmpeg) -> None:
         """Should handle video with no audio track."""
-        # Given video file with no audio track and mocked VideoFileClip
+        # Given video file with no audio track
         video_path = tmp_path / "video.mp4"
         video_path.touch()
         audio_path = tmp_path / "audio.mp3"
+        fake_ffmpeg.has_audio = False
 
-        with patch("vtt_transcribe.transcriber.OpenAI"), patch("vtt_transcribe.audio_manager.VideoFileClip") as mock_video:
-            mock_video_instance = MagicMock()
-            mock_video_instance.audio = None
-            mock_video.return_value = mock_video_instance
-
+        with patch("vtt_transcribe.transcriber.OpenAI"):
             transcriber = VideoTranscriber("key")
             # When extract_audio is called on video with no audio
             transcriber.extract_audio(video_path, audio_path, force=False)
 
-            # Then write_audiofile is not called
-            mock_video_instance.write_audiofile.assert_not_called()
+        # Then nothing is converted or written
+        assert fake_ffmpeg.ffmpeg_calls == []
+        assert not audio_path.exists()
 
 
 class TestGetAudioDuration:
     """Test audio duration retrieval."""
 
-    def test_get_audio_duration(self) -> None:
+    def test_get_audio_duration(self, fake_ffmpeg: FakeFFmpeg) -> None:
         """Should return audio duration in seconds."""
-        # Given mocked AudioFileClip with 120.5 second duration
-        with (
-            patch("vtt_transcribe.transcriber.OpenAI"),
-            patch("vtt_transcribe.audio_manager.AudioFileClip") as mock_audio_class,
-        ):
-            mock_audio_instance = MagicMock()
-            mock_audio_instance.duration = 120.5
-            mock_audio_instance.__enter__.return_value = mock_audio_instance
-            mock_audio_instance.__exit__.return_value = None
-            mock_audio_class.return_value = mock_audio_instance
-
+        # Given an input ffmpeg reports as 120.5 seconds long
+        fake_ffmpeg.duration = 120.5
+        with patch("vtt_transcribe.transcriber.OpenAI"):
             transcriber = VideoTranscriber("key")
             # When get_audio_duration is called
             duration = transcriber.get_audio_duration(Path("audio.mp3"))
 
-            # Then duration is returned and AudioFileClip context manager is used
-            assert duration == 120.5
-            mock_audio_class.assert_called_once_with("audio.mp3")
+        # Then duration is returned from a probe of that file
+        assert duration == 120.5
+        [(cmd, _)] = fake_ffmpeg.calls
+        assert is_probe(cmd)
+        assert cmd[cmd.index("-i") + 1] == "file:audio.mp3"
 
 
 class TestCalculateChunkParams:
@@ -365,31 +349,23 @@ class TestCalculateChunkParams:
 class TestExtractAudioChunk:
     """Test audio chunk extraction."""
 
-    def test_extract_audio_chunk(self, tmp_path: Path) -> None:
+    def test_extract_audio_chunk(self, tmp_path: Path, fake_ffmpeg: FakeFFmpeg) -> None:
         """Should extract and save audio chunk."""
-        # Given audio file and mocked AudioFileClip with time slice 0-60 seconds
-        with (
-            patch("vtt_transcribe.transcriber.OpenAI"),
-            patch("vtt_transcribe.audio_manager.AudioFileClip") as mock_audio_class,
-        ):
-            mock_audio_instance = MagicMock()
-            mock_chunk = MagicMock()
-            mock_audio_instance.subclipped.return_value = mock_chunk
-            mock_audio_instance.__enter__.return_value = mock_audio_instance
-            mock_audio_instance.__exit__.return_value = None
-            mock_audio_class.return_value = mock_audio_instance
+        # Given audio file and a time slice 0-60 seconds
+        audio_path = tmp_path / "audio.mp3"
+        audio_path.touch()
 
-            audio_path = tmp_path / "audio.mp3"
-            audio_path.touch()
-
+        with patch("vtt_transcribe.transcriber.OpenAI"):
             transcriber = VideoTranscriber("key")
             # When extract_audio_chunk is called with chunk index 0
             chunk_path = transcriber.extract_audio_chunk(audio_path, 0.0, 60.0, 0)
 
-            # Then chunk file is created and audio_chunk0.mp3 is generated
-            assert chunk_path.name == "audio_chunk0.mp3"
-            mock_audio_instance.subclipped.assert_called_once_with(0.0, 60.0)
-            mock_chunk.write_audiofile.assert_called_once()
+        # Then audio_chunk0.mp3 is cut from 0 s for 60 s
+        assert chunk_path.name == "audio_chunk0.mp3"
+        assert chunk_path.exists()
+        [(cmd, _)] = fake_ffmpeg.ffmpeg_calls
+        assert cmd[cmd.index("-ss") + 1] == "0.000"
+        assert cmd[cmd.index("-t") + 1] == "60.000"
 
 
 class TestTranscribeAudioFile:

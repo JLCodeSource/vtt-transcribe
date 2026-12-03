@@ -10,13 +10,13 @@ chunk handling, cleanup) and only replaces the OpenAI API calls, so its output h
 """
 
 import os
-import subprocess
 import sys
 import time
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+from vtt_transcribe.ffmpeg import ffmpeg_command, media_arg, run_ffmpeg, timeout_for
 from vtt_transcribe.logging_config import get_logger
 from vtt_transcribe.progress import ProgressCallback, format_clock, report
 from vtt_transcribe.transcriber import VideoTranscriber
@@ -57,11 +57,8 @@ def load_audio(path: Path) -> Any:
     """Decode any audio file to 16 kHz mono float32 with ffmpeg (already required by vtt)."""
     import numpy as np
 
-    cmd = ["ffmpeg", "-nostdin", "-v", "error", "-i", str(path), "-f", "s16le", "-ac", "1", "-ar", str(SAMPLE_RATE), "-"]
-    proc = subprocess.run(cmd, capture_output=True, check=False)  # noqa: S603
-    if proc.returncode != 0:
-        msg = f"ffmpeg failed to decode {path}: {proc.stderr.decode(errors='replace').strip()}"
-        raise RuntimeError(msg)
+    cmd = ffmpeg_command("-i", media_arg(path), "-f", "s16le", "-ac", "1", "-ar", str(SAMPLE_RATE), "-")
+    proc = run_ffmpeg(cmd, timeout=timeout_for(path), action=f"decode {path}")
     return np.frombuffer(proc.stdout, dtype=np.int16).astype(np.float32) / 32768.0
 
 
