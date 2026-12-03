@@ -8,20 +8,21 @@ from unittest.mock import patch
 
 import pytest
 
+from tests.conftest import ffmpeg_info, is_probe
 from vtt_transcribe.diarization_common import SpeakerLabeler
 from vtt_transcribe.ffmpeg import FFmpegTimeoutError
 
-PROBE = SimpleNamespace(returncode=0, stdout=b"300\n", stderr=b"")
+PROBE = SimpleNamespace(returncode=0, stdout=b"", stderr=ffmpeg_info(300.0))
 
 
 def _probe_then(convert: Callable[..., object]) -> Callable[..., object]:
-    """subprocess.run stub: answer the ffprobe call, hand the ffmpeg call to ``convert``.
+    """subprocess.run stub: answer the probe, hand the conversion to ``convert``.
 
-    (A callable inside a side_effect *list* is returned, not called, so the two calls are told apart by argv[0].)
+    (A callable inside a side_effect *list* is returned, not called, so the two calls are told apart by their argv.)
     """
 
     def run(cmd: list[str], **kwargs: object) -> object:
-        return PROBE if cmd[0] == "ffprobe" else convert(cmd, **kwargs)
+        return PROBE if is_probe(cmd) else convert(cmd, **kwargs)
 
     return run
 

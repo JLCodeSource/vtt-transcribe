@@ -7,6 +7,7 @@ from unittest.mock import patch
 
 import pytest
 
+from tests.conftest import ffmpeg_info
 from vtt_transcribe.ffmpeg import (
     DEFAULT_TIMEOUT,
     PROBE_TIMEOUT,
@@ -147,60 +148,54 @@ class TestFfmpegTimeout:
             ffmpeg_timeout(10.0)
 
 
+def _info(duration: float | None, *, audio: bool = True) -> SimpleNamespace:
+    return SimpleNamespace(returncode=0, stdout=b"", stderr=ffmpeg_info(duration, audio=audio))
+
+
+PROBE_CMD = ["ffmpeg", "-nostdin", "-hide_banner", "-i", "file:in.mp4", "-t", "0", "-f", "null", "-"]
+
+
 class TestProbe:
+    """Probes run ffmpeg itself (no ffprobe: the server image ships only the static ffmpeg)."""
+
     def test_probe_duration_argument_list(self) -> None:
-        with patch("subprocess.run", return_value=_ok(b"12.5\n")) as run:
+        with patch("subprocess.run", return_value=_info(12.5)) as run:
             assert probe_duration(Path("in.mp4")) == 12.5
-        assert run.call_args.args[0] == [
-            "ffprobe",
-            "-v",
-            "error",
-            "-show_entries",
-            "format=duration",
-            "-of",
-            "default=noprint_wrappers=1:nokey=1",
-            "file:in.mp4",
-        ]
+        assert run.call_args.args[0] == PROBE_CMD
         assert run.call_args.kwargs["timeout"] == PROBE_TIMEOUT
+
+    def test_probe_duration_reads_hours(self) -> None:
+        with patch("subprocess.run", return_value=_info(3723.25)):
+            assert probe_duration(Path("in.mp4")) == 3723.25
 
     def test_probe_timeout_respects_env_ceiling(self, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setenv(TIMEOUT_ENV, "5")
-        with patch("subprocess.run", return_value=_ok(b"1\n")) as run:
+        with patch("subprocess.run", return_value=_info(1.0)) as run:
             probe_duration(Path("in.mp4"))
         assert run.call_args.kwargs["timeout"] == 5.0
 
     def test_probe_duration_unparseable(self) -> None:
-        with patch("subprocess.run", return_value=_ok(b"N/A\n")), pytest.raises(FFmpegError, match="duration"):
+        with patch("subprocess.run", return_value=_info(None)), pytest.raises(FFmpegError, match="duration"):
             probe_duration(Path("in.mp4"))
 
     def test_probe_timeout_raises(self) -> None:
         with (
-            patch("subprocess.run", side_effect=subprocess.TimeoutExpired(["ffprobe"], PROBE_TIMEOUT)),
+            patch("subprocess.run", side_effect=subprocess.TimeoutExpired(PROBE_CMD, PROBE_TIMEOUT)),
             pytest.raises(FFmpegTimeoutError),
         ):
             probe_duration(Path("in.mp4"))
 
     def test_has_audio_stream(self) -> None:
-        with patch("subprocess.run", return_value=_ok(b"1\n")) as run:
-            assert has_audio_stream(Path("v.mp4")) is True
-        assert run.call_args.args[0] == [
-            "ffprobe",
-            "-v",
-            "error",
-            "-select_streams",
-            "a",
-            "-show_entries",
-            "stream=index",
-            "-of",
-            "csv=p=0",
-            "file:v.mp4",
-        ]
+        with patch("subprocess.run", return_value=_info(3.0)) as run:
+            assert has_audio_stream(Path("in.mp4")) is True
+        assert run.call_args.args[0] == PROBE_CMD
         assert run.call_args.kwargs["timeout"] == PROBE_TIMEOUT
-        with patch("subprocess.run", return_value=_ok(b"")):
-            assert has_audio_stream(Path("v.mp4")) is False
+        # The output section also lists an Audio stream; only the input's streams count.
+        with patch("subprocess.run", return_value=_info(3.0, audio=False)):
+            assert has_audio_stream(Path("in.mp4")) is False
 
     def test_timeout_for_scales_with_probed_duration(self) -> None:
-        with patch("subprocess.run", return_value=_ok(b"600\n")):
+        with patch("subprocess.run", return_value=_info(600.0)):
             assert timeout_for(Path("in.mp3")) == 630.0
 
     def test_timeout_for_falls_back_when_probe_fails(self) -> None:
@@ -209,7 +204,7 @@ class TestProbe:
 
     def test_timeout_for_does_not_swallow_a_probe_timeout(self) -> None:
         with (
-            patch("subprocess.run", side_effect=subprocess.TimeoutExpired(["ffprobe"], PROBE_TIMEOUT)),
+            patch("subprocess.run", side_effect=subprocess.TimeoutExpired(PROBE_CMD, PROBE_TIMEOUT)),
             pytest.raises(FFmpegTimeoutError),
         ):
             timeout_for(Path("in.mp3"))

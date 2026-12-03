@@ -8,6 +8,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
+from tests.conftest import ffmpeg_info
 from vtt_transcribe import dependencies, handlers
 from vtt_transcribe.cli import create_parser
 from vtt_transcribe.local_whisper import DEFAULT_MODEL, LocalTranscriber, load_audio, resolve_device, whisper_model_dir
@@ -140,7 +141,7 @@ class TestHelpers:
 
     def test_load_audio_is_a_bounded_argument_list(self, audio: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.delenv("VTT_FFMPEG_TIMEOUT", raising=False)
-        probe = SimpleNamespace(returncode=0, stdout=b"120\n", stderr=b"")
+        probe = SimpleNamespace(returncode=0, stdout=b"", stderr=ffmpeg_info(120.0))
         decode = SimpleNamespace(returncode=0, stdout=b"", stderr=b"")
         with patch("subprocess.run", side_effect=[probe, decode]) as run:
             load_audio(audio)
@@ -166,7 +167,7 @@ class TestHelpers:
 
         from vtt_transcribe.ffmpeg import FFmpegTimeoutError
 
-        probe = SimpleNamespace(returncode=0, stdout=b"1\n", stderr=b"")
+        probe = SimpleNamespace(returncode=0, stdout=b"", stderr=ffmpeg_info(1.0))
         with (
             patch("subprocess.run", side_effect=[probe, subprocess.TimeoutExpired(["ffmpeg"], 60)]),
             pytest.raises(FFmpegTimeoutError),

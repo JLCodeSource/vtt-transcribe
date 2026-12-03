@@ -7,7 +7,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from tests.conftest import FakeFFmpeg
+from tests.conftest import FakeFFmpeg, is_probe
 
 if TYPE_CHECKING:
     from openai.types.audio.transcription_verbose import TranscriptionVerbose
@@ -290,7 +290,7 @@ class TestGetAudioDuration:
 
     def test_get_audio_duration(self, fake_ffmpeg: FakeFFmpeg) -> None:
         """Should return audio duration in seconds."""
-        # Given an input ffprobe reports as 120.5 seconds long
+        # Given an input ffmpeg reports as 120.5 seconds long
         fake_ffmpeg.duration = 120.5
         with patch("vtt_transcribe.transcriber.OpenAI"):
             transcriber = VideoTranscriber("key")
@@ -300,7 +300,7 @@ class TestGetAudioDuration:
         # Then duration is returned from a probe of that file
         assert duration == 120.5
         [(cmd, _)] = fake_ffmpeg.calls
-        assert cmd[0] == "ffprobe"
+        assert is_probe(cmd)
         assert cmd[-1] == "file:audio.mp3"
 
 

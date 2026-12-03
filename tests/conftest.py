@@ -52,11 +52,39 @@ def gpu_available() -> bool:
         return False
 
 
-class FakeFFmpeg:
-    """A stand-in for ffmpeg/ffprobe at the ``subprocess.run`` boundary.
+def ffmpeg_info(duration: float | None, *, audio: bool = True) -> bytes:
+    """What ``ffmpeg -i <input> -t 0 -f null -`` prints on stderr for an input (shape copied from ffmpeg 7)."""
+    if duration is None:
+        clock = "N/A"
+    else:
+        minutes, seconds = divmod(duration, 60)
+        clock = f"{int(minutes // 60):02d}:{int(minutes % 60):02d}:{seconds:05.2f}"
+    lines = [
+        "Input #0, mov,mp4,m4a,3gp,3g2,mj2, from 'file:in':",
+        f"  Duration: {clock}, start: 0.000000, bitrate: 161 kb/s",
+        "  Stream #0:0[0x1](und): Video: h264 (High), yuv420p(progressive), 1280x720 (default)",
+    ]
+    if audio:
+        lines.append("  Stream #0:1[0x2](und): Audio: mp3 (mp3float), 24000 Hz, mono, fltp, 160 kb/s (default)")
+    lines += [
+        "Stream mapping:",
+        "  Stream #0:0 -> #0:0 (h264 (native) -> wrapped_avframe (native))",
+        "Output #0, null, to 'pipe:':",
+        "  Stream #0:0(und): Audio: pcm_s16le, 24000 Hz, mono, s16, 384 kb/s (default)",
+    ]
+    return "\n".join(lines).encode()
 
-    ffprobe answers with ``duration`` and whether the input ``has_audio``; ffmpeg writes its output file (the last
-    argument) and succeeds, or, if set, ``fail_with`` stderr or ``hang`` past its timeout after a partial write.
+
+def is_probe(cmd: list[str]) -> bool:
+    """True for the bounded probe call (``... -t 0 -f null -``), as opposed to a conversion."""
+    return cmd[-3:] == ["-f", "null", "-"]
+
+
+class FakeFFmpeg:
+    """A stand-in for ffmpeg at the ``subprocess.run`` boundary.
+
+    A probe answers with ``duration`` and whether the input ``has_audio``; a conversion writes its output file (the
+    last argument) and succeeds, or, if set, ``fail_with`` stderr or ``hang`` past its timeout after a partial write.
     Every call is recorded in ``calls`` as ``(argv, kwargs)``.
     """
 
@@ -69,14 +97,13 @@ class FakeFFmpeg:
 
     @property
     def ffmpeg_calls(self) -> list[tuple[list[str], dict[str, Any]]]:
-        return [c for c in self.calls if c[0][0] == "ffmpeg"]
+        """The conversions, without the probes."""
+        return [c for c in self.calls if not is_probe(c[0])]
 
     def run(self, cmd: list[str], **kwargs: Any) -> SimpleNamespace:
         self.calls.append((cmd, kwargs))
-        if cmd[0] == "ffprobe":
-            if "format=duration" in cmd:
-                return SimpleNamespace(returncode=0, stdout=f"{self.duration}\n".encode(), stderr=b"")
-            return SimpleNamespace(returncode=0, stdout=b"0\n" if self.has_audio else b"", stderr=b"")
+        if is_probe(cmd):
+            return SimpleNamespace(returncode=0, stdout=b"", stderr=ffmpeg_info(self.duration, audio=self.has_audio))
         output = Path(cmd[-1].removeprefix("file:"))
         output.write_bytes(b"partial" if self.hang or self.fail_with else b"audio")
         if self.hang:
@@ -88,7 +115,7 @@ class FakeFFmpeg:
 
 @pytest.fixture
 def fake_ffmpeg(monkeypatch: pytest.MonkeyPatch) -> Generator[FakeFFmpeg]:
-    """Stub every ffmpeg/ffprobe process (see :class:`FakeFFmpeg`)."""
+    """Stub every ffmpeg process (see :class:`FakeFFmpeg`)."""
     monkeypatch.delenv("VTT_FFMPEG_TIMEOUT", raising=False)
     fake = FakeFFmpeg()
     with patch("subprocess.run", side_effect=fake.run):

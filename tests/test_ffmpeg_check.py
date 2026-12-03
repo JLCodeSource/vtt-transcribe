@@ -26,18 +26,15 @@ def test_check_ffmpeg_installed_when_missing() -> None:
         assert exc_info.value.code == 1
 
 
-def test_check_ffmpeg_installed_requires_ffprobe(capsys: pytest.CaptureFixture[str]) -> None:
-    """ffprobe (shipped with ffmpeg) bounds every conversion's timeout, so a missing ffprobe fails at startup."""
+def test_check_ffmpeg_installed_does_not_require_ffprobe() -> None:
+    """Only ffmpeg is needed: the server image ships the static ffmpeg from imageio-ffmpeg, with no ffprobe."""
     from vtt_transcribe.dependencies import check_ffmpeg_installed
 
     def which(name: str) -> str | None:
-        return "/usr/bin/ffmpeg" if name == "ffmpeg" else None
+        return "/usr/local/bin/ffmpeg" if name == "ffmpeg" else None
 
-    with patch("vtt_transcribe.dependencies.shutil.which", side_effect=which), pytest.raises(SystemExit) as exc_info:
-        check_ffmpeg_installed()
-
-    assert exc_info.value.code == 1
-    assert "ffprobe" in capsys.readouterr().err
+    with patch("vtt_transcribe.dependencies.shutil.which", side_effect=which):
+        check_ffmpeg_installed()  # must not exit
 
 
 @pytest.mark.diarization

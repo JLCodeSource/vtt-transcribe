@@ -9,7 +9,7 @@ import pytest
 from tests.conftest import FakeFFmpeg
 from vtt_transcribe.transcriber import VideoTranscriber
 
-# Stub ffmpeg/ffprobe for all tests in this module to avoid real conversions
+# Stub ffmpeg for all tests in this module to avoid real conversions
 pytestmark = pytest.mark.usefixtures("fake_ffmpeg")
 
 

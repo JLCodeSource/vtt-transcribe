@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.conftest import FakeFFmpeg
+from tests.conftest import FakeFFmpeg, is_probe
 from vtt_transcribe.audio_manager import AudioFileManager
 from vtt_transcribe.ffmpeg import FFmpegError, FFmpegTimeoutError
 
@@ -56,13 +56,13 @@ class TestAudioFileManager:
         assert not audio_path.exists()
 
     def test_get_duration(self, tmp_path: Path, fake_ffmpeg: FakeFFmpeg) -> None:
-        """Should return audio duration from a bounded ffprobe call."""
+        """Should return audio duration from a bounded ffmpeg probe."""
         audio_path = tmp_path / "audio.mp3"
         fake_ffmpeg.duration = 120.5
 
         assert AudioFileManager.get_duration(audio_path) == 120.5
         [(cmd, kwargs)] = fake_ffmpeg.calls
-        assert cmd[0] == "ffprobe"
+        assert is_probe(cmd)
         assert cmd[-1] == f"file:{audio_path}"
         assert kwargs["timeout"] == 30.0
 
