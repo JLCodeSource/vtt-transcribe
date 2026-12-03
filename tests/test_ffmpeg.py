@@ -1,4 +1,4 @@
-"""Tests for the bounded ffmpeg / ffprobe runner."""
+"""Tests for the bounded ffmpeg runner, timeouts and probes."""
 
 import subprocess
 from pathlib import Path

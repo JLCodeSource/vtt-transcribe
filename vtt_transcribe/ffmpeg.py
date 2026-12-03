@@ -1,7 +1,8 @@
-"""Bounded ffmpeg / ffprobe calls.
+"""Bounded ffmpeg calls.
 
-Every ffmpeg or ffprobe process vtt starts goes through :func:`run_ffmpeg`: an argument list (never a shell string),
-a timeout after which the process is killed, typed errors, and removal of any partial output file on failure.
+Every ffmpeg process vtt starts (conversions and probes alike) goes through :func:`run_ffmpeg`: an argument list
+(never a shell string), a timeout after which the process is killed, typed errors, and removal of any partial output
+file on failure.
 """
 
 import math
@@ -16,15 +17,15 @@ DEFAULT_TIMEOUT = 600.0  # conversions whose input duration is unknown
 MIN_TIMEOUT = 60.0
 BASE_TIMEOUT = 30.0
 SECONDS_PER_MEDIA_SECOND = 1.0  # decoding runs far faster than real time, so real time is generous
-TIMEOUT_ENV = "VTT_FFMPEG_TIMEOUT"  # optional ceiling, in seconds, on every ffmpeg/ffprobe call
+TIMEOUT_ENV = "VTT_FFMPEG_TIMEOUT"  # optional ceiling, in seconds, on every ffmpeg call
 
 
 class FFmpegError(RuntimeError):
-    """An ffmpeg or ffprobe call failed."""
+    """An ffmpeg call failed."""
 
 
 class FFmpegTimeoutError(FFmpegError):
-    """An ffmpeg or ffprobe call ran past its timeout and was killed."""
+    """An ffmpeg call ran past its timeout and was killed."""
 
     def __init__(self, message: str, cmd: list[str], timeout: float) -> None:
         super().__init__(message)
@@ -45,7 +46,7 @@ def ffmpeg_command(*args: str) -> list[str]:
 def run_ffmpeg(
     args: Sequence[str], *, timeout: float, action: str, output: Path | None = None
 ) -> subprocess.CompletedProcess[bytes]:
-    """Run an ffmpeg/ffprobe argument list, killed after ``timeout`` seconds.
+    """Run an ffmpeg argument list, killed after ``timeout`` seconds.
 
     Args:
         args: The command as an argument list (``args[0]`` is the binary).
