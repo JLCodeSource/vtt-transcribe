@@ -27,7 +27,6 @@ classifiers = [
     "Typing :: Typed",
 ]
 dependencies = [
-    "moviepy>=2.2.1",
     "openai>=2.15.0",
     "python-dotenv>=1.0.0",
 ]
@@ -91,7 +90,7 @@ dev = [
 
 [tool.uv]
 override-dependencies = [
-    "pillow>=12.1.1",  # Security override for CVE-2026-25990 while moviepy metadata remains constrained
+    "pillow>=12.1.1",  # Security floor (CVE-2026-25990) for any dependency that still pulls in pillow
 ]
 
 [tool.pytest.ini_options]
