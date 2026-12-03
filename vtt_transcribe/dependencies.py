@@ -11,12 +11,14 @@ from importlib.util import find_spec
 
 
 def check_ffmpeg_installed() -> None:
-    """Check if ffmpeg is installed and available in PATH.
+    """Check that ffmpeg and ffprobe (which ships with it) are installed and available in PATH.
 
-    Exits with detailed installation instructions if ffmpeg is not found.
+    Exits with detailed installation instructions if either is not found.
     """
-    if shutil.which("ffmpeg") is None:
-        print("\nError: ffmpeg is not installed or not in PATH.", file=sys.stderr)
+    missing = [tool for tool in ("ffmpeg", "ffprobe") if shutil.which(tool) is None]
+    if missing:
+        for tool in missing:
+            print(f"\nError: {tool} is not installed or not in PATH.", file=sys.stderr)
         print(
             "\nffmpeg is required for audio extraction and processing.",
             file=sys.stderr,
