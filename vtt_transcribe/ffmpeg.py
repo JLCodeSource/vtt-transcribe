@@ -8,6 +8,10 @@ import subprocess
 from collections.abc import Sequence
 from pathlib import Path
 
+PROBE_TIMEOUT = 30.0
+DEFAULT_TIMEOUT = 600.0
+TIMEOUT_ENV = "VTT_FFMPEG_TIMEOUT"
+
 
 class FFmpegError(RuntimeError):
     """An ffmpeg or ffprobe call failed."""
@@ -65,3 +69,19 @@ def run_ffmpeg(
 def _remove(path: Path | None) -> None:
     if path is not None:
         path.unlink(missing_ok=True)
+
+
+def ffmpeg_timeout(duration: float | None) -> float:
+    raise NotImplementedError
+
+
+def probe_duration(path: Path) -> float:
+    raise NotImplementedError
+
+
+def has_audio_stream(path: Path) -> bool:
+    raise NotImplementedError
+
+
+def timeout_for(path: Path) -> float:
+    raise NotImplementedError
