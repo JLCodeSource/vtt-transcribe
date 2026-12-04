@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-04
+
+### Changed
+- moviepy is no longer a dependency, and neither are imageio, imageio-ffmpeg, proglog or decorator, which came with
+  it. Core always ran the `ffmpeg` on your PATH, so nothing changes for the CLI; a plain install is smaller. Install
+  ffmpeg from your system's package manager if you do not have it (the start-up check says how).
+
+### Fixed
+- Every ffmpeg call core makes is bounded: a hung or very slow ffmpeg is stopped and raises
+  `vtt_transcribe.ffmpeg.FFmpegTimeoutError` (a `FFmpegError`) instead of blocking for ever. The limit scales with the
+  input's duration; `VTT_FFMPEG_TIMEOUT` (seconds) sets an optional ceiling on every call.
+
+### Internal
+- pytest treats warnings as errors by default.
+- Security scans and an edge CLI image in CI; dependency updates (pyannote-audio 4.1.1, sherpa-onnx 2.0.3,
+  openai 3.60.0 and others).
+
 ## [0.6.2] - 2026-11-22
 
 ### Added

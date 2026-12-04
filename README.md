@@ -11,7 +11,7 @@ formatting verbose JSON transcripts into readable timestamped output.
 
 **Maintenance mode.** Security fixes and dependency security updates only; no new features are planned. Issues are welcome.
 
-- Latest release: [v0.6.2](https://github.com/JLCodeSource/vtt-transcribe/releases/tag/v0.6.2) (PyPI and Docker).
+- Latest release: [v0.7.0](https://github.com/JLCodeSource/vtt-transcribe/releases/tag/v0.7.0) (PyPI and Docker).
 
 How the three vtt repos build, publish and deploy, with diagrams: [ARCHITECTURE.md](https://github.com/JLCodeSource/vtt-transcribe-server/blob/main/docs/ARCHITECTURE.md) in vtt-transcribe-server.
 
