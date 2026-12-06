@@ -1,4 +1,4 @@
-"""Tests for the pure speaker/export logic (ported from vtt-transcribe-server)."""
+"""Tests for the pure speaker/export logic (shared with vtt-transcribe-server and vtt-transcribe-web)."""
 
 import pytest
 

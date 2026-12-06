@@ -1,6 +1,6 @@
 # Docker Registry Configuration
 
-This document describes the GitHub secrets required for publishing Docker images to Docker Hub and GitHub Container Registry (GHCR).
+This document describes the GitHub secrets required to publish the Docker images to Docker Hub and GitHub Container Registry (GHCR), and how the images are built.
 
 ## Image Strategy
 
@@ -13,20 +13,20 @@ This project publishes three Docker images:
    - Multi-arch: amd64, arm64
 
 2. **Diarization Image** (`diarization`) - Speaker diarization (CPU)
-   - Includes PyTorch CPU (`torch==2.8.0` from CPU index) and pyannote.audio
-   - `torchcodec==0.7.0` pinned for torch 2.8 compatibility
+   - Includes PyTorch CPU (`torch==2.15.0` from the CPU index), sherpa-onnx, pyannote.audio and the local engine
+   - `torchcodec==0.13.0` pinned for torch 2.15 compatibility
    - Image size: ~700 MB (uses CPU-only PyTorch index to avoid 4 GB CUDA bundle)
    - Supports speaker identification on CPU
    - **amd64 only** (no arm64 torchcodec CPU wheel available)
 
 3. **Diarization GPU Image** (`diarization-gpu`) - Speaker diarization (CUDA)
-   - Includes PyTorch with CUDA 12.8 (`torch==2.8.0+cu128`) and pyannote.audio
-   - `torchcodec==0.7.0` pinned for torch 2.8 compatibility
+   - Includes PyTorch with CUDA 13.2 (`torch==2.15.0+cu132`) and pyannote.audio
+   - `torchcodec==0.13.0` pinned for torch 2.15 compatibility
    - Image size: ~6.5 GB (multi-stage build with split layers)
    - 10-100x faster diarization with NVIDIA GPU
    - **amd64 only** (CUDA runtime requirement)
-   - Requires `--gpus all` at runtime
-   - Base: `nvidia/cuda:12.8.1-runtime-ubuntu24.04` (Python 3.12)
+   - Requires `--gpus all` at runtime (NVIDIA container toolkit on the host)
+   - Base: `ubuntu:24.04` (Python 3.12); the CUDA runtime libraries come from the PyTorch cu132 wheels
 
 ## Required Secrets
 
@@ -35,8 +35,7 @@ Configure these secrets in your GitHub repository settings under **Settings > Se
 ### Docker Hub
 
 1. **DOCKERHUB_USERNAME**
-   - Your Docker Hub username
-   - Example: `jlcodesource`
+   - The Docker Hub account or organization that owns the image repository
 
 2. **DOCKERHUB_TOKEN**
    - Docker Hub access token (NOT your password)
@@ -51,7 +50,7 @@ No additional secrets required. The workflow uses `GITHUB_TOKEN` which is automa
 
 ### Via GitHub Web UI
 
-1. Navigate to your repository on GitHub
+1. Navigate to the repository on GitHub
 2. Go to **Settings > Secrets and variables > Actions**
 3. Click **New repository secret**
 4. Add each secret with its name and value
@@ -88,11 +87,11 @@ After setting up secrets, the Docker publish workflow will:
 To manually publish images:
 ```bash
 # Using GitHub CLI (note: input version includes 'v' prefix, output tags will not)
-gh workflow run docker-publish.yml -f version=v0.3.0b3
+gh workflow run docker-publish.yml -f version=vX.Y.Z
 
 # Or via GitHub web UI
 # Go to Actions > Docker CD - Publish Images > Run workflow
-# Enter the version tag with 'v' prefix (e.g., v0.3.0b3)
+# Enter the version tag with 'v' prefix (e.g., vX.Y.Z)
 # The workflow strips the 'v' when publishing Docker tags
 ```
 
@@ -118,17 +117,17 @@ All registries publish the following tags:
 
 **Base Image:**
 - `latest` - Latest stable release
-- `0.3.0b4` - Specific version (PEP 440 format)
+- `X.Y.Z` - Specific version (PEP 440 format)
 
 **Diarization Image (CPU):**
 - `diarization` - Latest stable release
-- `0.3.0b4-diarization` - Specific version (PEP 440 format)
+- `X.Y.Z-diarization` - Specific version (PEP 440 format)
 
 **Diarization GPU Image (CUDA):**
 - `diarization-gpu` - Latest stable release
-- `0.3.0b4-diarization-gpu` - Specific version (PEP 440 format)
+- `X.Y.Z-diarization-gpu` - Specific version (PEP 440 format)
 
-> **Note:** This project uses [PEP 440](https://peps.python.org/pep-0440/) versioning (e.g., `0.3.0b3` for beta releases). Major and minor version tags (e.g., `0.3`, `0`) are not provided to maintain compatibility with Python packaging standards.
+> **Note:** This project uses [PEP 440](https://peps.python.org/pep-0440/) versioning (e.g., `0.7.0`, or `0.7.0b1` for a beta). Major and minor version tags (e.g., `0.3`, `0`) are not provided to maintain compatibility with Python packaging standards.
 
 ## CI/CD Build Strategy
 

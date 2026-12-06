@@ -6,7 +6,7 @@ Thank you for your interest in contributing to vtt-transcribe! This document pro
 
 ### Prerequisites
 
-- Python 3.13+
+- Python 3.11 or newer (3.13 for the diarization extras, which need torch wheels)
 - ffmpeg installed on your system
 - Git
 
@@ -41,13 +41,11 @@ If not using the dev container:
    Create a `.env` file in the project root:
    ```bash
    OPENAI_API_KEY="your-openai-api-key"
-   HF_TOKEN="your-huggingface-token"  # Required for diarization features
-   
-   # For publishing to PyPI (maintainers only)
-   TWINE_USERNAME=__token__
-   TESTPYPI_API_TOKEN=your-testpypi-token
-   PYPI_API_TOKEN=your-pypi-token
+   HF_TOKEN="your-huggingface-token"  # Only for the pyannote diarization backend
    ```
+
+   Publishing credentials (`TWINE_USERNAME`, `TESTPYPI_API_TOKEN`, `PYPI_API_TOKEN`) are needed only by maintainers; see
+   [Building and Publishing](#building-and-publishing).
 
 4. **Install pre-commit hooks:**
    ```bash
@@ -59,10 +57,9 @@ If not using the dev container:
 Speaker diarization can leverage CUDA GPUs for 10-100x speedup over CPU processing.
 
 **PyTorch and CUDA:**
-- The `torch>=2.1.0` dependency will install the CPU-only version by default
-- PyTorch automatically detects CUDA availability at runtime
-- If CUDA is available, PyTorch will use it; otherwise, it falls back to CPU
-- No separate installation is needed - the same torch package works for both CPU and GPU
+- The `[diarization]` extra pins `torch==2.15.0`; which build you get (CPU or CUDA) depends on the index you install from
+- PyTorch detects CUDA availability at runtime and falls back to CPU
+- The sherpa backend (`[sherpa]` extra) is CPU only and needs no torch
 
 **To verify GPU support:**
 ```bash
@@ -102,13 +99,13 @@ uv run pytest --cov=vtt_transcribe --cov-report=html
 
 ### Code Quality
 
-We use `ruff` for linting/formatting and `mypy` for type checking:
+`ruff` handles linting and formatting; `mypy` and `pyright` check types:
 
 ```bash
 # Format code
 make format
 
-# Check linting
+# Check linting and types (ruff, mypy, pyright)
 make lint
 
 # Or run individually:
@@ -123,13 +120,13 @@ make mypy
 The project uses pre-commit hooks to ensure code quality:
 
 - `make format` - Auto-formats code with ruff
-- `make lint` - Runs ruff check and mypy
+- `make lint` - Runs ruff check, mypy and pyright
 
 These run automatically on `git commit`. To bypass (not recommended): `git commit --no-verify`
 
 ### Test-Driven Development (TDD)
 
-We follow TDD practices:
+Changes follow test-driven development, one commit per step:
 
 1. **RED:** Write a failing test
    ```bash
@@ -157,10 +154,7 @@ We follow TDD practices:
    git commit -m "refactor: improve feature X implementation"
    ```
 
-4. **Squash commits:** Combine RED-GREEN-REFACTOR into atomic commit
-   ```bash
-   git rebase -i HEAD~3  # Squash last 3 commits
-   ```
+Keep the three commits as they are: history is not rewritten, and pull requests land with a regular merge commit.
 
 ## Building and Publishing
 
@@ -184,8 +178,7 @@ Before publishing to production PyPI, test with TestPyPI:
 ```bash
 # Set TestPyPI credentials in .env (automatically loaded by make targets)
 echo 'TWINE_USERNAME="__token__"' >> .env
-echo 'TWINE_PASSWORD="your-testpypi-token"' >> .env
-echo 'TWINE_REPOSITORY="testpypi"' >> .env
+echo 'TESTPYPI_API_TOKEN="your-testpypi-token"' >> .env
 
 # Source environment to verify
 source .env
@@ -207,15 +200,15 @@ Production releases are automated via GitHub Actions:
 2. **Update CHANGELOG.md** with release notes
 3. **Commit and push changes**
    ```bash
-   git add pyproject.toml CHANGELOG.md
-   git commit -m "chore: bump version to v0.3.0"
+   git add pyproject.toml docs/CHANGELOG.md
+   git commit -m "chore: bump version to vX.Y.Z"
    git push
    ```
 
 4. **Create and push tag:**
    ```bash
-   git tag v0.3.0
-   git push origin v0.3.0
+   git tag vX.Y.Z
+   git push origin vX.Y.Z
    ```
 
 5. **Create GitHub Release:**
@@ -233,7 +226,8 @@ Production releases are automated via GitHub Actions:
 - **CI (`ci.yml`):** Runs on every push/PR to main
   - Installs dependencies
   - Runs linting (`make lint`)
-  - Runs tests (`make test`) on Python 3.10
+  - Runs tests (`make test`) on Python 3.11
+  - Runs dependency, static-security and secret scans
 
 - **Publish (`publish.yml`):** Runs on GitHub release creation
   - Builds package with Hatch
@@ -245,9 +239,15 @@ Production releases are automated via GitHub Actions:
 - **Release (`release.yml`):** Runs on version tags
   - Creates GitHub releases from tags
 
+- **Nox (`nox-main.yml`):** Runs on pushes to main
+  - Lint and tests across Python 3.11-3.14
+
 - **Docker Publish (`docker-publish.yml`):** Runs on releases
   - Builds and publishes base, diarization, and GPU images
   - Updates Docker Hub description from `docs/DOCKER_HUB.md`
+
+- **Docker Edge (`docker-edge.yml`):** Runs on pushes to main
+  - Builds the `edge` and `edge-local` images
 
 - **Docker Build Tests:** Validates Dockerfiles
   - `docker-build-test.yml` — Base image (on push/PR to main)
@@ -265,12 +265,18 @@ vtt-transcribe/
 │   ├── cli.py                   # CLI argument parsing
 │   ├── handlers.py              # Command handlers for transcription workflows
 │   ├── transcriber.py           # Whisper API interaction
+│   ├── local_whisper.py         # Local faster-whisper engine
+│   ├── translator.py            # OpenAI translation
+│   ├── local_translate.py       # Local translation (M2M100)
+│   ├── ffmpeg.py                # Bounded ffmpeg calls (timeouts, typed errors)
 │   ├── audio_manager.py         # Audio extraction and management
 │   ├── audio_chunker.py         # Audio chunking for large files
 │   ├── diarization.py           # Speaker diarization using pyannote
+│   ├── sherpa_diarization.py    # Speaker diarization using sherpa-onnx
+│   ├── speakers.py              # Speaker rename, merge, split and export
 │   ├── transcript_formatter.py  # Transcript formatting and speaker labeling
 │   └── dependencies.py          # Runtime dependency checks (ffmpeg)
-├── tests/                       # Test suite (291 tests)
+├── tests/                       # Test suite
 │   ├── test_main.py
 │   ├── test_cli.py
 │   ├── test_handlers.py
@@ -278,6 +284,7 @@ vtt-transcribe/
 │   ├── test_audio_manager.py
 │   ├── test_audio_chunker.py
 │   ├── test_diarization.py
+│   ├── test_ffmpeg.py
 │   ├── test_transcript_formatter.py
 │   ├── test_stdin_mode.py
 │   └── smoke/                   # BATS smoke tests for Docker
@@ -288,7 +295,8 @@ vtt-transcribe/
 │   ├── CONTRIBUTING.md          # This file
 │   ├── ROADMAP.md
 │   ├── RELEASE_CHECKLIST.md
-│   └── DOCKER_HUB.md           # Docker Hub description (auto-synced)
+│   ├── DOCKER_HUB.md            # Docker Hub description (auto-synced)
+│   └── ...                      # Docker, logging, testing and publishing guides
 ├── pyproject.toml               # Package metadata and dependencies
 ├── Dockerfile                   # Base image (CLI + CPU transcription)
 ├── Dockerfile.diarization       # Diarization CPU image
@@ -305,7 +313,6 @@ vtt-transcribe/
 - Feature branches: `feature/description`
 - Bug fixes: `fix/description`
 - Documentation: `docs/description`
-- Releases: `release/0.3.0`
 
 ### Commit Message Format
 
@@ -328,6 +335,8 @@ We use conventional commits:
 - `chore`: Maintenance tasks
 - `ci`: CI/CD changes
 
+Keep the subject imperative, at most about 72 characters, with no trailing full stop.
+
 **Examples:**
 ```
 feat(diarization): add ffmpeg validation check
@@ -338,15 +347,15 @@ test(formatter): add tests for timestamp conversion
 
 ### Pull Request Process
 
-1. Create a feature branch from `main`
+1. Create a branch from `main`
 2. Make your changes following TDD workflow
 3. Ensure all tests pass: `make test`
 4. Ensure linting passes: `make lint`
 5. Update documentation if needed
-6. Push your branch and create a Pull Request
+6. Push your branch and open a Pull Request against `main`
 7. Wait for CI checks to pass
 8. Address review feedback
-9. Once approved, maintainer will merge
+9. Once approved, a maintainer merges it with a regular merge commit (no squash, no rebase)
 
 ## Code Style
 
@@ -360,7 +369,6 @@ test(formatter): add tests for timestamp conversion
 ## Getting Help
 
 - **Issues:** Check existing issues or create a new one
-- **Discussions:** Use GitHub Discussions for questions
 - **Documentation:** See README.md and code docstrings
 
 ## License

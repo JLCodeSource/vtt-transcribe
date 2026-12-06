@@ -179,7 +179,9 @@ def main():
             return 1
 ```
 
-### API Request Tracking
+### Request tracking in a web application
+
+This example is for an application that uses vtt-transcribe as a library. FastAPI is not a dependency of this package.
 
 ```python
 from fastapi import Request
@@ -432,10 +434,10 @@ def test_structured_logging():
 
 ## File Locations
 
-For production deployments:
+The package writes a log file only when you pass `log_file` to `setup_logging`; there is no default location. Common choices:
 
-- **Linux**: `/var/log/vtt-transcribe/app.log`
-- **Docker**: `/app/logs/vtt-transcribe.log` (with volume mount)
+- **Linux service**: `/var/log/vtt-transcribe/app.log`
+- **Docker**: a path inside a mounted volume, for example `/app/logs/vtt-transcribe.log`
 - **Development**: `./logs/vtt-transcribe.log`
 
 ## Performance Considerations

@@ -36,8 +36,7 @@ jobs:
       - name: Test
         run: make test
 
-      # Build steps and asset uploads are omitted for now; releases will be
-      # created without binary/source attachments until packaging is revisited.
+      # Releases carry notes only; the package is built and published to PyPI by publish.yml.
 
       - name: Get tag message
         id: tag_message

@@ -1,7 +1,8 @@
 # vtt-transcribe
 
-Takes a video file, extracts or splits the audio, and transcribes the audio to text
-using OpenAI's Whisper model (via the `openai` Python client).
+Takes a video or audio file, extracts or splits the audio, and transcribes it to text with
+OpenAI's Whisper model (via the `openai` Python client) or, with no API key, with a local
+faster-whisper model.
 
 This repository provides a small CLI tool (`vtt`) and a set of helper
 functions for handling audio extraction, chunking large audio files, and
@@ -34,7 +35,7 @@ How the three vtt repos build, publish and deploy, with diagrams: [ARCHITECTURE.
 
  Compatibility:
  - Core package supports Python 3.11 through 3.14 (tests run on 3.11–3.14).
- - Speaker diarization extras require specific native wheels (torch==2.8.0) and pyannote packages that currently provide prebuilt wheels up to Python 3.13. Therefore, diarization is officially supported up to Python 3.13.
+ - Speaker diarization extras require specific native wheels (torch==2.15.0) and pyannote packages that currently provide prebuilt wheels up to Python 3.13. Therefore, diarization is officially supported up to Python 3.13.
  - If you run on Python 3.14 and need diarization, you may need to build torch from source or use a compatible wheel; this is not recommended for general users.
 
  - **ffmpeg** (required for video/audio processing; must be on PATH)
@@ -55,6 +56,10 @@ How the three vtt repos build, publish and deploy, with diagrams: [ARCHITECTURE.
    - Ubuntu/Debian: `sudo apt-get install ffmpeg`
    - macOS: `brew install ffmpeg`
    - Windows: Download from https://ffmpeg.org/download.html
+ - Every ffmpeg call is bounded: it runs as an argument list (never through a shell) and is killed if it overruns a
+   timeout scaled to the input's duration (10 minutes when the duration is unknown). Set `VTT_FFMPEG_TIMEOUT` to a
+   positive number of seconds to lower that ceiling for every call. A call that overruns raises `FFmpegTimeoutError`
+   (a subclass of `FFmpegError`, in `vtt_transcribe.ffmpeg`), and any partial output file is removed.
 
 ## Speaker Diarization
  - The speaker diarization feature (`--diarize`) identifies and labels different speakers in audio
@@ -109,10 +114,10 @@ Docker images are available on Docker Hub and GitHub Container Registry in three
 | Image | Tag | Size | Arch | Description |
 |-------|-----|------|------|-------------|
 | **Base** | `latest` | ~150 MB | amd64, arm64 | Transcription only, lightweight |
-| **Diarization** | `diarization` | ~700 MB | amd64 only | Speaker diarization, PyTorch CPU, torchcodec 0.7 |
+| **Diarization** | `diarization` | ~700 MB | amd64 only | Speaker diarization, PyTorch CPU, torchcodec 0.13 |
 | **Diarization GPU** | `diarization-gpu` | ~6.5 GB | amd64 only | GPU-accelerated diarization, CUDA 13.2 |
 
-> **Compatibility note:** Diarization images pin `torch==2.8.0` with `torchcodec==0.7.0` per the [torchcodec compatibility table](https://github.com/pytorch/torchcodec#installing-torchcodec). The CPU image uses the PyTorch CPU index to keep the image small (~700 MB vs ~4 GB with bundled CUDA).
+> **Compatibility note:** Diarization images pin `torch==2.15.0` with `torchcodec==0.13.0` per the [torchcodec compatibility table](https://github.com/pytorch/torchcodec#installing-torchcodec). The CPU image uses the PyTorch CPU index to keep the image small (~700 MB vs ~4 GB with bundled CUDA).
 
 ```bash
 # Pull from Docker Hub (base image)
@@ -136,11 +141,11 @@ cat input.mp4 | docker run -i -e OPENAI_API_KEY="your-key" jlcodesource/vtt-tran
 # Or redirect to save transcript to file
 cat input.mp4 | docker run -i -e OPENAI_API_KEY="your-key" jlcodesource/vtt-transcribe:latest > transcript.txt
 
-# With diarization (use diarization image, requires HF_TOKEN)
+# With diarization (use the diarization image; HF_TOKEN is needed only for `--diarizer pyannote`)
 # Note: Interactive review (--no-review-speakers) automatically disabled in stdin mode
 cat input.mp4 | docker run -i -e OPENAI_API_KEY="your-key" -e HF_TOKEN="your-hf-token" jlcodesource/vtt-transcribe:diarization --diarize
 
-# GPU support for diarization (requires nvidia-docker + :diarization-gpu image)
+# GPU support for diarization (requires the NVIDIA container toolkit + :diarization-gpu image)
 cat input.mp4 | docker run -i --gpus all -e OPENAI_API_KEY="your-key" -e HF_TOKEN="your-hf-token" jlcodesource/vtt-transcribe:diarization-gpu --diarize --device cuda
 ```
 
@@ -154,17 +159,13 @@ cat input.mp4 | docker run -i --gpus all -e OPENAI_API_KEY="your-key" -e HF_TOKE
 - `latest` — Latest stable release (base, transcription-only)
 - `diarization` — Latest release with diarization support (CPU-only, amd64 only)
 - `diarization-gpu` — Latest release with diarization + CUDA GPU support (amd64 only)
-- `0.3.1` — Specific version tags (PEP 440 format)
+- `0.7.0` — Specific version tags (PEP 440 format), also `0.7.0-diarization` and `0.7.0-diarization-gpu`
 
 For more Docker usage patterns and troubleshooting, see [Docker Registry Documentation](docs/DOCKER_REGISTRY.md).
 
 ## Server edition
 
-vtt-transcribe is the transcription package and CLI. A hosted/server edition with a web interface is developed separately.
-
-## Upgrading from 0.2.0
-
-**Important:** Version 0.3.0+ introduces optional dependencies for speaker diarization. If you are upgrading from 0.2.0 and want to use diarization features, you need to explicitly install the `[diarization]` extra. See the [CHANGELOG](docs/CHANGELOG.md) for detailed upgrade instructions.
+vtt-transcribe is the transcription package and CLI. A hosted/server edition with a web interface is developed separately in `vtt-transcribe-server`.
 
 ## Development Quick Start
 
@@ -255,20 +256,17 @@ export HF_TOKEN="your-huggingface-token"  # Only needed for --diarize --diarizer
 # Create a .env file in your project directory
 echo 'OPENAI_API_KEY="your-openai-key"' > .env
 echo 'HF_TOKEN="your-huggingface-token"' >> .env
-
-# For publishing to PyPI (developers only)
-echo 'TWINE_USERNAME=__token__' >> .env
-echo 'TESTPYPI_API_TOKEN=your-testpypi-token' >> .env
-echo 'PYPI_API_TOKEN=your-pypi-token' >> .env
 ```
 
 The tool will automatically load variables from `.env` if the file exists.
 
-**Publishing Environment Variables (Developers Only):**
-- `TWINE_USERNAME`: Should always be `__token__` for PyPI token authentication
-- `TESTPYPI_API_TOKEN`: Your TestPyPI API token
-- `PYPI_API_TOKEN`: Your PyPI API token
-- These are only needed if you're building and publishing packages using `make build`, `make publish-test`, or `make publish`
+**Other environment variables:**
+- `VTT_MODEL_DIR`: base directory for downloaded models (default `~/.cache/vtt-transcribe/models`)
+- `VTT_FFMPEG_TIMEOUT`: ceiling in seconds on every ffmpeg call (see [Prerequisites](#prerequisites))
+- `DISABLE_GPU=1`: force the CPU
+
+Publishing credentials (`TWINE_USERNAME`, `TESTPYPI_API_TOKEN`, `PYPI_API_TOKEN`) are needed only to publish with
+`make publish-test` or `make publish`; see [CONTRIBUTING.md](docs/CONTRIBUTING.md).
 
 ## Usage
 
@@ -374,7 +372,8 @@ cat recording.mp3 | vtt | tee transcript.txt | grep "SPEAKER_00"
  - `make ruff-check` — runs `ruff check .`
  - `make ruff-fix` — runs `ruff format .` (autoformat where supported)
  - `make mypy` — runs `mypy .` for static typing checks
- - `make lint` — runs both `ruff` and `mypy` (alias for `ruff-check mypy`)
+ - `make pylance` — runs `pyright`, the type checker VS Code's Pylance uses
+ - `make lint` — runs `ruff`, `mypy` and `pyright` (alias for `ruff-check mypy pylance`)
  - `make format` — runs the automatic ruff-format step (`ruff format .`)
  - `make clean` — remove compiled python artifacts
  - `make build` — build distribution packages
@@ -395,12 +394,14 @@ cat recording.mp3 | vtt | tee transcript.txt | grep "SPEAKER_00"
  - Note: The project has only been tested on Linux (and WSL2)
 
 ### Continuous Integration
- - The repository includes multiple GitHub Actions workflows:
-   - `.github/workflows/ci.yml` — Runs linting and tests on Python 3.11 (push/PR to `main`)
+ - The repository includes these GitHub Actions workflows:
+   - `.github/workflows/ci.yml` — Lint, tests and a security scan on Python 3.11 (push/PR to `main`)
+   - `.github/workflows/nox-main.yml` — Runs the nox sessions on Python 3.11-3.14 (push to `main`)
    - `.github/workflows/publish.yml` — Publishes to PyPI via OIDC on GitHub releases
    - `.github/workflows/publish-testpypi.yml` — Publishes to TestPyPI on version tags
    - `.github/workflows/release.yml` — Creates GitHub releases from version tags
    - `.github/workflows/docker-publish.yml` — Builds and publishes Docker images on releases; updates Docker Hub description
+   - `.github/workflows/docker-edge.yml` — Builds the `edge` images from `main`
    - `.github/workflows/docker-build-test.yml` — Validates base Dockerfile on push/PR to `main`
    - `.github/workflows/docker-build-test-diarization.yml` — Validates diarization Dockerfile (manual trigger)
    - `.github/workflows/docker-build-test-diarization-gpu.yml` — Validates GPU diarization Dockerfile (manual trigger)
@@ -419,7 +420,12 @@ cat recording.mp3 | vtt | tee transcript.txt | grep "SPEAKER_00"
  - [vtt_transcribe/transcriber.py](vtt_transcribe/transcriber.py) — Whisper API interaction
  - [vtt_transcribe/audio_manager.py](vtt_transcribe/audio_manager.py) — Audio extraction and management
  - [vtt_transcribe/audio_chunker.py](vtt_transcribe/audio_chunker.py) — Audio chunking for large files
+ - [vtt_transcribe/ffmpeg.py](vtt_transcribe/ffmpeg.py) — Bounded ffmpeg calls (timeouts, typed errors)
+ - [vtt_transcribe/local_whisper.py](vtt_transcribe/local_whisper.py) — Local faster-whisper engine
+ - [vtt_transcribe/local_translate.py](vtt_transcribe/local_translate.py) — Local translation (M2M100)
  - [vtt_transcribe/diarization.py](vtt_transcribe/diarization.py) — Speaker diarization using pyannote
+ - [vtt_transcribe/sherpa_diarization.py](vtt_transcribe/sherpa_diarization.py) — Speaker diarization using sherpa-onnx
+ - [vtt_transcribe/speakers.py](vtt_transcribe/speakers.py) — Speaker rename, merge, split and export
  - [vtt_transcribe/transcript_formatter.py](vtt_transcribe/transcript_formatter.py) — Transcript formatting and speaker labeling
  - [vtt_transcribe/dependencies.py](vtt_transcribe/dependencies.py) — Runtime dependency checks (ffmpeg)
 
@@ -449,10 +455,9 @@ cat recording.mp3 | vtt | tee transcript.txt | grep "SPEAKER_00"
 ### Contributing
  - Please run `make format` and `make lint` before submitting a PR.
  - Run `make test` to ensure all tests pass locally.
- - This project uses **bd (beads)** for issue tracking. Run `bd prime` for workflow context.
  - See [CONTRIBUTING.md](docs/CONTRIBUTING.md) for detailed development setup and workflow.
 
-## Building and Publishing (For Maintainers)
+## Building and Publishing
 
 The project uses Hatch as the build system. Build artifacts can be created and tested locally:
 
@@ -467,7 +472,7 @@ make build
 make publish-test
 
 # Production publish to PyPI (via GitHub Actions on release)
-# Tag a release: git tag v0.3.1 && git push origin v0.3.1
+# Tag a release: git tag vX.Y.Z && git push origin vX.Y.Z
 # GitHub release is created automatically by .github/workflows/release.yml
 ```
 
