@@ -166,7 +166,7 @@ def repo(tmp_path: Path) -> Path:
 
 
 def _problems(repo: Path, base: str = "main", head: str = "HEAD") -> dict[str, list[str]]:
-    return {label: problems for label, problems in check_commits.check_range(base, head, str(repo))}
+    return dict(check_commits.check_range(base, head, str(repo)))
 
 
 def test_good_commits_in_the_range_pass(repo: Path) -> None:
@@ -178,9 +178,10 @@ def test_good_commits_in_the_range_pass(repo: Path) -> None:
 
 def test_only_the_commits_after_the_base_are_checked(repo: Path) -> None:
     _git(repo, "switch", "-q", "-c", "work")
-    _commit(repo, "feat: do it" + FOOTER, text="two\n")
-    assert _problems(repo) == {}
-    assert len(_problems(repo, base="HEAD~2")) == 1
+    _commit(repo, "Add the thing", text="two\n")
+    _commit(repo, "feat: do it" + FOOTER, text="three\n")
+    assert len(_problems(repo, base="main")) == 1
+    assert _problems(repo, base="HEAD~1") == {}
 
 
 def test_a_bad_commit_is_reported_with_its_hash_and_subject(repo: Path) -> None:
@@ -206,9 +207,10 @@ def test_an_empty_refactor_is_reported(repo: Path) -> None:
     assert any("empty refactor" in p for p in problems)
 
 
-def test_a_whitespace_only_refactor_is_reported(repo: Path) -> None:
+@pytest.mark.parametrize("text", ["one  \n", "  one\n", "one\n\n"])
+def test_a_whitespace_only_refactor_is_reported(repo: Path, text: str) -> None:
     _git(repo, "switch", "-q", "-c", "work")
-    _commit(repo, "refactor: reindent" + FOOTER, text="one\n\n")
+    _commit(repo, "refactor: reindent" + FOOTER, text=text)
     ((_, problems),) = _problems(repo).items()
     assert any("whitespace" in p for p in problems)
 
