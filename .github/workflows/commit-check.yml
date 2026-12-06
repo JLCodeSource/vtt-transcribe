@@ -1,0 +1,26 @@
+# Checks the commits a pull request adds (base..head only, merge commits allowed) against the commit rules in
+# AGENTS.md: Conventional Commits type, subject length, no vague subjects, a Bead footer on feat/fix/test/refactor,
+# no empty commits, no empty or whitespace-only refactor commits. Dependabot commits are exempt from the subject and
+# bead rules. Never rewrites history. Not path-filtered: every pull request has commits.
+name: commit-check
+on:
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: commit-check-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  commits:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0 # base..head needs both histories
+          persist-credentials: false
+      - name: Check the commits this pull request adds
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: python3 scripts/check_commits.py "$BASE" "$HEAD"
