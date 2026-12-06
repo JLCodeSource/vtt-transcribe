@@ -1,7 +1,7 @@
-# Maintenance mode: security updates only (bead vtt-maintenance-mode).
+# The project is in maintenance mode: security updates only.
 # open-pull-requests-limit: 0 switches off routine version-update PRs but keeps Dependabot security updates
-# (a repository setting), which still open PRs for advisories. Routine bumps are done by hand, deliberately:
-# the torch / torchaudio / torchcodec / pyannote.audio stack is pinned as a set and its images take a 19 minute GPU build.
+# (a repository setting), which still open PRs for advisories. Routine bumps are made by hand:
+# the torch / torchaudio / torchcodec / pyannote.audio stack is pinned as a set, and its GPU image takes about 19 minutes to build.
 version: 2
 updates:
   - package-ecosystem: "devcontainers"
