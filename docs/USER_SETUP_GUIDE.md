@@ -1,230 +1,110 @@
-# User Setup Guide for PyPI Publishing
+# PyPI Publishing Setup
 
-This guide covers the manual steps needed for publishing `vtt-transcribe` to PyPI.
+This guide covers the one-time setup for publishing `vtt-transcribe` to PyPI and TestPyPI. It is for maintainers of a
+copy of the project; you do not need it to use or contribute to the package.
 
 ## Overview
 
-Publishing is done via API tokens stored in your local `.env` file for local testing, and as GitHub Secrets for automated GitHub Actions workflows.
+Releases are published by GitHub Actions using PyPI Trusted Publishers (OIDC), so no API token is stored in GitHub.
+API tokens are only needed to publish by hand from a local machine (`make publish-test`, `make publish`), and live in a
+local `.env` file that is never committed.
 
 ## Why TestPyPI?
 
-TestPyPI (https://test.pypi.org) is a separate PyPI instance for testing. Benefits:
-- **Safe testing**: Try the full release process without affecting production
-- **Catch issues early**: Verify package metadata, README rendering, install process
-- **No mistakes on production**: Once published to PyPI, versions cannot be deleted
-- **Best practice**: Always test on TestPyPI first for new packages
+TestPyPI (https://test.pypi.org) is a separate PyPI instance for testing:
+- **Safe testing:** try the full release process without affecting production
+- **Catch issues early:** verify package metadata, README rendering and the install process
+- **No mistakes on production:** a version published to PyPI cannot be deleted or reused
 
-## Required Steps
+## 1. TestPyPI (optional but recommended)
 
-### 1. TestPyPI Setup (Optional but Recommended)
+1. Create an account at https://test.pypi.org/account/register/, verify the email and enable 2FA.
+2. Register the project at https://test.pypi.org/manage/projects/ (name: `vtt-transcribe`).
+3. Add a Trusted Publisher for the project (Owner, Repository, Workflow `publish-testpypi.yml`, Environment `testpypi`). See https://docs.pypi.org/trusted-publishers/.
 
-TestPyPI (https://test.pypi.org) is a separate PyPI instance for testing.
+## 2. Production PyPI
 
-#### 1a. Create TestPyPI Account
-1. Go to: https://test.pypi.org/account/register/
-2. Verify your email
-3. Enable 2FA (Two-Factor Authentication)
+1. Use a PyPI account with 2FA enabled (https://pypi.org).
+2. Add a Trusted Publisher for the project with Workflow `publish.yml` and Environment `pypi`.
 
-#### 1b. Register Project on TestPyPI
-1. Go to: https://test.pypi.org/manage/projects/
-2. Click "Create new project"
-3. Enter project name: `vtt-transcribe`
+## 3. GitHub environments
 
-#### 1c. Create TestPyPI API Token
-1. Go to: https://test.pypi.org/manage/account/token/
-2. Click "Add API token"
-3. Name: `vtt-transcribe-publishing`
-4. Scope: `Project: vtt-transcribe`
-5. **Copy the token immediately** (shown only once)
-6. Add to `.env`:
-   ```bash
-   TWINE_USERNAME=__token__
-   TESTPYPI_API_TOKEN=pypi-your-testpypi-token-here
-   ```
+Create an environment named `testpypi` (if you publish to TestPyPI) and one named `pypi` (Settings > Environments) with protection rules on `pypi`: required reviewers, and deployment
+branches limited to tags. Environment names are case-sensitive and must match the Trusted Publisher configuration.
 
----
+## Verification checklist
 
-### 2. Production PyPI Setup (Required)
+- [ ] PyPI and TestPyPI accounts have 2FA enabled
+- [ ] Project `vtt-transcribe` is registered on PyPI (and on TestPyPI, if used)
+- [ ] Trusted Publisher configured on each index, matching the repository, workflow file and environment exactly
+- [ ] GitHub environment `pypi` exists with required reviewers and deployment branches limited to tags
+- [ ] The workflow has `id-token: write` permission
 
-#### 2a. Verify PyPI Account
-Ensure you have a PyPI account with 2FA enabled at https://pypi.org
+## Dry run
 
-#### 2b. Create PyPI API Token
-1. Go to: https://pypi.org/manage/account/token/
-2. Click "Add API token"
-3. Name: `vtt-transcribe-publishing`
-4. Scope: `Project: vtt-transcribe`
-5. **Copy the token immediately**
-6. Add to `.env`:
-   ```bash
-   TWINE_USERNAME=__token__
-   PYPI_API_TOKEN=pypi-your-pypi-token-here
-   ```
+Run the publish workflow without publishing (build only):
 
----
-
-### 3. GitHub Secrets Setup (For Automated Publishing)
-
-To enable GitHub Actions to publish automatically:
-
-1. Go to: https://github.com/JLCodeSource/vtt-transcribe/settings/secrets/actions
-2. Add secrets:
-   - `PYPI_API_TOKEN`: Your PyPI API token
-   - `TEST_PYPI_API_TOKEN`: Your TestPyPI API token (optional)
-
----
-
-## Verification Checklist
-
-Before proceeding to release:
-
-### TestPyPI (if using)
-- [ ] Account created with 2FA enabled
-- [ ] Project `vtt-transcribe` registered (or will auto-create)
-- [ ] Trusted Publisher configured for TestPyPI
-- [ ] GitHub environment `testpypi` created (optional)
-
-### Production PyPI
-- [ ] Account verified with 2FA enabled
-- [ ] Project `vtt-transcribe` registered (already done)
-- [ ] Trusted Publisher configured for PyPI
-- [ ] GitHub environment `pypi` created with protection rules
-
-### GitHub
-- [ ] Environment `pypi` exists with:
-  - [ ] Required reviewers configured
-  - [ ] Deployment branches limited to tags
-- [ ] Repository permissions allow GitHub Actions to publish
-- [ ] Workflow file `publish.yml` is present and correct
-
----
-
-## Testing the Setup (T060_003)
-
-Once setup is complete, we can test with TestPyPI:
-
-### Option 1: Test with workflow_dispatch
 ```bash
-# Trigger workflow manually with test flag
-gh workflow run publish.yml --ref packaging/v0.3.0b3 -f dry-run=true
+gh workflow run publish.yml -f dry_run=true
 ```
 
-### Option 2: Test publish to TestPyPI locally
+## Publishing by hand to TestPyPI
 
-**Setup TestPyPI API Token:**
-1. Go to: https://test.pypi.org/manage/account/token/
-2. Click "Add API token"
-3. Name: `vtt-transcribe-local-testing`
-4. Scope: `Project: vtt-transcribe` (or "Entire account" for first publish)
-5. Click "Add token"
-6. **Copy the token immediately** (shown only once)
+Create a token at https://test.pypi.org/manage/account/token/ (scope it to the project, or to the whole account for
+the first upload). It is shown once. Put it in `.env`:
 
-**Configure credentials in .env:**
 ```bash
-# Add to your .env file (automatically loaded)
-echo 'TWINE_USERNAME=__token__' >> .env
 echo 'TESTPYPI_API_TOKEN=pypi-your-testpypi-token-here' >> .env
-
-# Verify (optional)
-source .env
-echo $TWINE_USERNAME
 ```
 
-**Build and publish:**
+Then build and upload:
+
 ```bash
-# Build distribution packages
 make build
-
-# Publish to TestPyPI (credentials loaded from .env automatically)
-make publish-test
-
-# OR: Manual twine upload with credentials from .env
-source .env
-uv run twine upload --repository testpypi dist/*
+make publish-test      # reads TESTPYPI_API_TOKEN
 ```
 
-**If successful**: Package appears at https://test.pypi.org/project/vtt-transcribe/
+The package appears at https://test.pypi.org/project/vtt-transcribe/. Install it to check:
 
-### Test Installation from TestPyPI (T060_004)
 ```bash
-# Install from TestPyPI (requires both indexes for dependencies)
 pip install --index-url https://test.pypi.org/simple/ --extra-index-url https://pypi.org/simple/ vtt-transcribe
-
-# Test CLI
-vtt --help
 vtt --version
-
-# Verify import
-python -c "import vtt_transcribe; print('Success!')"
+python -c "import vtt_transcribe; print('ok')"
 ```
 
-**Note on .env file:** The tool automatically loads `.env` if present, so TestPyPI credentials (TWINE_*) don't need to be exported manually - they'll be available when running `make publish-test`.
-
----
+`make publish` does the same for production PyPI with `PYPI_API_TOKEN`; prefer the automated workflow for real releases.
 
 ## Troubleshooting
 
 ### "Trusted publisher configuration does not match"
-- Verify Owner, Repository, Workflow, and Environment names match exactly
-- Environment name is case-sensitive
-- Check for typos in repository name
+- Check that Owner, Repository, Workflow and Environment names match exactly; the environment name is case-sensitive.
 
 ### "Environment protection rules"
-- Ensure you're added as a required reviewer
-- Check that the tag matches the deployment branch pattern
+- Make sure a required reviewer is configured and the tag matches the deployment branch pattern.
 
 ### "Permission denied" or "OIDC token verification failed"
-- Ensure 2FA is enabled on PyPI/TestPyPI
-- Verify Trusted Publisher is configured correctly
-- Check workflow has `id-token: write` permission
+- Check that 2FA is enabled on the index and the Trusted Publisher is configured correctly.
+- Check that the workflow has `id-token: write` permission.
 
 ### "Project name already taken"
-- If `vtt-transcribe` is taken on TestPyPI, use `vtt-transcribe-test` instead
-- Production PyPI name is already registered
+- On TestPyPI, if `vtt-transcribe` is taken, use another name for test uploads only.
 
----
+## Security notes
 
-## Security Notes
+### Why OIDC is better than API tokens
+- **No secrets:** nothing to leak or rotate
+- **Short-lived:** OIDC tokens expire after minutes
+- **Scoped:** only the configured workflow can publish
+- **Auditable:** PyPI shows which workflow published each version
 
-### Why OIDC is Better Than API Tokens
-- **No secrets**: No API tokens to leak or rotate
-- **Short-lived**: OIDC tokens expire after minutes
-- **Scoped**: Can only publish from specific workflows
-- **Auditable**: PyPI logs show which workflow published each version
-
-### What You Should NOT Do
-- ❌ Don't share API tokens in code or logs
-- ❌ Don't disable 2FA (required for OIDC)
-- ❌ Don't skip environment protection rules (prevents accidental publishes)
-- ❌ Don't publish to production PyPI without testing on TestPyPI first
-
----
-
-## Timeline
-
-**Setup time**: ~15-30 minutes
-- TestPyPI: 10 minutes
-- Production PyPI: 5 minutes
-- GitHub environments: 5 minutes
-- Testing: 10 minutes
-
-**After setup**: Publishing takes ~2 minutes (automated)
-
----
-
-## Next Steps After Setup
-
-Once you confirm all setup is complete:
-1. Tell me "Setup complete" or "Skip TestPyPI"
-2. I'll execute T060_003-004 (TestPyPI testing) if desired
-3. Or skip directly to T070 (production release)
-4. Then T080-T090 (validation and cleanup)
-
----
+### Do not
+- Share API tokens in code, logs or commits
+- Disable 2FA (required for Trusted Publishers)
+- Skip environment protection rules
+- Publish to production PyPI without testing on TestPyPI first
 
 ## References
 
-- [PyPI Trusted Publishers Guide](https://docs.pypi.org/trusted-publishers/)
-- [GitHub OIDC Documentation](https://docs.github.com/en/actions/deployment/security-hardening-your-deployments/about-security-hardening-with-openid-connect)
-- [TestPyPI Help](https://test.pypi.org/help/)
-
+- [PyPI Trusted Publishers](https://docs.pypi.org/trusted-publishers/)
+- [GitHub OIDC](https://docs.github.com/en/actions/deployment/security-hardening-your-deployments/about-security-hardening-with-openid-connect)
+- [TestPyPI help](https://test.pypi.org/help/)

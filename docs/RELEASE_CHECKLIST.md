@@ -7,8 +7,7 @@
 - [ ] Type checking clean: `uv run mypy vtt_transcribe/`
 - [ ] Linting clean: `uv run ruff check`
 - [ ] Pre-commit hooks passing
-- [ ] Code coverage ≥ 95%
-- [ ] Test coverage 100% on all vtt_transcribe files (99% is acceptable if only `if __name__ == "__main__"` guard is uncovered)
+- [ ] Test coverage has not dropped
 - [ ] Smoke tests passing: `bats tests/smoke/*.bats`
 
 ### Documentation
@@ -19,11 +18,11 @@
 - [ ] API documentation current
 
 ### Package Configuration
-- [ ] pyproject.toml version bumped (update `version` field to new release version, e.g., `0.3.0`)
+- [ ] pyproject.toml version bumped (update `version` field to the new release version)
 - [ ] Package name correct: `vtt-transcribe`
 - [ ] Entry points configured: `vtt`
 - [ ] Dependencies up to date
-- [ ] Python version requirement verified (>=3.10)
+- [ ] Python version requirement verified (>=3.11)
 
 ### Build & Test
 - [ ] Local build successful: `uv run python -m build`
@@ -48,13 +47,13 @@
 
 ### 1. Create Tag
 ```bash
-git tag v0.3.0
+git tag vX.Y.Z
 git tag -n  # Verify tag
 ```
 
 ### 2. Push Tag
 ```bash
-git push origin v0.3.0
+git push origin vX.Y.Z
 ```
 
 ### 3. Wait for Automated GitHub Release
@@ -70,7 +69,7 @@ gh run watch
 
 View the created release:
 ```bash
-gh release view v0.3.0
+gh release view vX.Y.Z
 ```
 
 ### 4. Monitor GitHub Actions
@@ -81,7 +80,7 @@ gh release view v0.3.0
 
 ### 5. Verify PyPI Publication
 - [ ] Package visible at: https://pypi.org/project/vtt-transcribe/
-- [ ] Version 0.3.0 listed
+- [ ] New version listed
 - [ ] Metadata correct (description, classifiers, URLs)
 - [ ] README rendering properly
 
@@ -122,15 +121,8 @@ gh release view v0.3.0
 - [ ] Tag release from main
 - [ ] Delete release branch
 
-### Issue Management
-- [ ] Close completed beads issues: `bd close <id>`
-- [ ] Sync beads with git: `bd sync`
-- [ ] Verify no orphaned tasks: `bd list --status open`
-
 ### Documentation
-- [ ] Update main README with PyPI install
-- [ ] Document release process for future
-- [ ] Note any lessons learned
+- [ ] README install instructions and latest-release line are current
 
 ## Rollback Plan
 
@@ -139,17 +131,16 @@ If something goes wrong:
 1. **Before Publishing**: Simply don't create the GitHub release
 2. **After Publishing**: 
    - Cannot delete PyPI releases
-   - Publish a patch version (v0.3.0b4) with fixes
+   - Publish a patch version with the fix
    - Mark problematic version as "yanked" on PyPI if critical
 
 ## Notes
 
-- Current PyPI release: v0.3.1
 - Package name: `vtt-transcribe`
 - Import name: `vtt_transcribe`
 - CLI command: `vtt`
-- Python requirement: >=3.10 (3.10-3.14 supported, 3.13+ recommended for diarization)
-- OIDC publishing (no API tokens needed)
+- Python requirement: >=3.11 (3.11-3.14 supported; diarization with pyannote needs 3.13 or older)
+- OIDC publishing (no API tokens needed); one-time setup is in [USER_SETUP_GUIDE.md](USER_SETUP_GUIDE.md)
 
 ### Smoke Tests
 - Run `bats tests/smoke/standard.bats` and ensure all tests pass.
