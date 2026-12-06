@@ -83,26 +83,40 @@ def _git(repo: str, *args: str) -> subprocess.CompletedProcess[str]:
     return subprocess.run(["git", "-C", repo, *args], capture_output=True, text=True, check=False)  # noqa: S603, S607
 
 
+def _commits(base: str, head: str, repo: str) -> list[tuple[str, str, str]]:
+    """(hash, author name, message) of each commit base..head adds, oldest first, merge commits left out."""
+    log = _git(repo, "log", "--no-merges", "--reverse", "-z", "--format=%H%x1f%an%x1f%B", f"{base}..{head}")
+    if log.returncode != 0:
+        raise RuntimeError(log.stderr.strip() or f"git log {base}..{head} failed")
+    commits: list[tuple[str, str, str]] = []
+    for entry in filter(str.strip, log.stdout.split("\0")):
+        sha, author, message = entry.split("\x1f", 2)
+        commits.append((sha.strip(), author, message))
+    return commits
+
+
+def _diff_kind(repo: str, sha: str) -> tuple[bool, bool]:
+    """(the commit changes no file, it changes only whitespace and blank lines) for commit SHA."""
+    changed = _git(repo, "diff-tree", "--root", "--no-commit-id", "--name-only", "-r", sha).stdout.strip()
+    if not changed:
+        return True, False
+    same = _git(repo, "diff-tree", "--root", "-r", "-w", "--ignore-blank-lines", "--quiet", sha).returncode == 0
+    return False, same
+
+
 def check_range(base: str, head: str, repo: str = ".") -> list[tuple[str, list[str]]]:
     """Check the commits in base..head; return (short hash and subject, problems) for each commit with problems.
 
-    Only the commits the range adds are looked at, never history before BASE, and merge commits are not listed.
+    Only the commits the range adds are looked at, never history before BASE, and merge commits are skipped.
     """
-    listed = _git(repo, "rev-list", "--no-merges", "--reverse", f"{base}..{head}")
-    if listed.returncode != 0:
-        raise RuntimeError(listed.stderr.strip() or f"git rev-list {base}..{head} failed")
     results: list[tuple[str, list[str]]] = []
-    for sha in listed.stdout.split():
-        message = _git(repo, "log", "-1", "--format=%B", sha).stdout
-        author = _git(repo, "log", "-1", "--format=%an", sha).stdout.strip()
-        files = _git(repo, "diff-tree", "--root", "--no-commit-id", "--name-only", "-r", sha).stdout.strip()
-        empty = not files
-        whitespace_only = (
-            not empty and _git(repo, "diff-tree", "--root", "-r", "-w", "--ignore-blank-lines", "--quiet", sha).returncode == 0
-        )
-        problems = check_message(message, empty=empty, whitespace_only=whitespace_only, bot=author == "dependabot[bot]")
+    for sha, author, message in _commits(base, head, repo):
+        empty, whitespace_only = _diff_kind(repo, sha)
+        bot = author == "dependabot[bot]"
+        problems = check_message(message, empty=empty, whitespace_only=whitespace_only, bot=bot)
         if problems:
-            results.append((f"{sha[:7]} {message.splitlines()[0] if message.strip() else ''}", problems))
+            subject = message.strip().splitlines()[0] if message.strip() else ""
+            results.append((f"{sha[:7]} {subject}", problems))
     return results
 
 
