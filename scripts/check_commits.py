@@ -73,3 +73,13 @@ def check_message(message: str, *, empty: bool = False, whitespace_only: bool = 
     if not bot and kind in BEAD_TYPES and not _FOOTER.search(message):
         problems.append("a feat, fix, test or refactor commit needs a 'Bead: <bead id>' footer line")
     return problems + _diff_problems(kind, empty=empty, whitespace_only=whitespace_only)
+
+
+def check_range(base: str, head: str, repo: str = ".") -> list[tuple[str, list[str]]]:
+    """Check the commits in base..head; return (short hash and subject, problems) for each commit with problems."""
+    return []
+
+
+def main(argv: list[str]) -> int:
+    """Entry point: argv holds the base and the head of the range to check."""
+    return 0

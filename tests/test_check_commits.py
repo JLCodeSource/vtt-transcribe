@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 import importlib.util
+import os
+import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -126,3 +129,117 @@ def test_a_whitespace_only_refactor_is_rejected() -> None:
 def test_a_whitespace_only_change_is_fine_for_other_types() -> None:
     assert check_commits.check_message("style: reindent" + FOOTER, whitespace_only=True) == []
     assert check_commits.check_message("docs: reflow" + FOOTER, whitespace_only=True) == []
+
+
+# The range check, against real git repositories built in a temporary directory.
+
+
+def _git(repo: Path, *args: str, author: str = "Test Author") -> str:
+    env = {
+        **os.environ,
+        "GIT_AUTHOR_NAME": author,
+        "GIT_COMMITTER_NAME": author,
+        "GIT_AUTHOR_EMAIL": "author@example.invalid",
+        "GIT_COMMITTER_EMAIL": "author@example.invalid",
+        "GIT_CONFIG_GLOBAL": os.devnull,
+        "GIT_CONFIG_SYSTEM": os.devnull,
+    }
+    done = subprocess.run(["git", *args], cwd=repo, env=env, capture_output=True, text=True, check=True)  # noqa: S607
+    return done.stdout.strip()
+
+
+def _commit(repo: Path, message: str, *, name: str = "f.txt", text: str | None = None, author: str = "Test Author") -> str:
+    if text is not None:
+        (repo / name).write_text(text)
+        _git(repo, "add", name)
+    _git(repo, "commit", "-q", "--allow-empty", "-m", message, author=author)
+    return _git(repo, "rev-parse", "HEAD")
+
+
+@pytest.fixture
+def repo(tmp_path: Path) -> Path:
+    if shutil.which("git") is None:
+        pytest.skip("git is not installed (the uv image of scripts/check.sh has none; CI and the runner do)")
+    _git(tmp_path, "init", "-q", "-b", "main")
+    _commit(tmp_path, "not conventional at all", text="one\n")
+    return tmp_path
+
+
+def _problems(repo: Path, base: str = "main", head: str = "HEAD") -> dict[str, list[str]]:
+    return {label: problems for label, problems in check_commits.check_range(base, head, str(repo))}
+
+
+def test_good_commits_in_the_range_pass(repo: Path) -> None:
+    _git(repo, "switch", "-q", "-c", "work")
+    _commit(repo, "test: pin it" + FOOTER, text="two\n")
+    _commit(repo, "feat: do it" + FOOTER, text="three\n")
+    assert _problems(repo) == {}
+
+
+def test_only_the_commits_after_the_base_are_checked(repo: Path) -> None:
+    _git(repo, "switch", "-q", "-c", "work")
+    _commit(repo, "feat: do it" + FOOTER, text="two\n")
+    assert _problems(repo) == {}
+    assert len(_problems(repo, base="HEAD~2")) == 1
+
+
+def test_a_bad_commit_is_reported_with_its_hash_and_subject(repo: Path) -> None:
+    _git(repo, "switch", "-q", "-c", "work")
+    sha = _commit(repo, "Add the thing", text="two\n")
+    ((label, problems),) = _problems(repo).items()
+    assert label.startswith(sha[:7])
+    assert "Add the thing" in label
+    assert any("type" in p for p in problems)
+
+
+def test_an_empty_commit_is_reported(repo: Path) -> None:
+    _git(repo, "switch", "-q", "-c", "work")
+    _commit(repo, "docs: say nothing")
+    ((_, problems),) = _problems(repo).items()
+    assert any("empty commit" in p for p in problems)
+
+
+def test_an_empty_refactor_is_reported(repo: Path) -> None:
+    _git(repo, "switch", "-q", "-c", "work")
+    _commit(repo, "refactor: nothing to see" + FOOTER)
+    ((_, problems),) = _problems(repo).items()
+    assert any("empty refactor" in p for p in problems)
+
+
+def test_a_whitespace_only_refactor_is_reported(repo: Path) -> None:
+    _git(repo, "switch", "-q", "-c", "work")
+    _commit(repo, "refactor: reindent" + FOOTER, text="one\n\n")
+    ((_, problems),) = _problems(repo).items()
+    assert any("whitespace" in p for p in problems)
+
+
+def test_a_merge_of_main_into_the_branch_is_allowed(repo: Path) -> None:
+    _git(repo, "switch", "-q", "-c", "work")
+    _commit(repo, "feat: on the branch" + FOOTER, name="g.txt", text="g\n")
+    _git(repo, "switch", "-q", "main")
+    _commit(repo, "chore: main moves", name="h.txt", text="h\n")
+    _git(repo, "switch", "-q", "work")
+    _git(repo, "merge", "-q", "--no-ff", "-m", "Merge origin/main into beads/vtt-x22", "main")
+    assert _problems(repo, base="main~1") == {}
+
+
+def test_a_dependabot_commit_needs_no_bead_and_any_subject(repo: Path) -> None:
+    _git(repo, "switch", "-q", "-c", "work")
+    _commit(repo, "Bump uvicorn from 0.30 to 0.31", text="two\n", author="dependabot[bot]")
+    assert _problems(repo) == {}
+
+
+def test_main_exits_zero_on_a_clean_range_and_one_with_the_problems_on_stderr(
+    repo: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _git(repo, "switch", "-q", "-c", "work")
+    _commit(repo, "feat: do it" + FOOTER, text="two\n")
+    assert check_commits.main(["main", "HEAD", "--repo", str(repo)]) == 0
+    _commit(repo, "oops", text="three\n")
+    assert check_commits.main(["main", "HEAD", "--repo", str(repo)]) == 1
+    assert "oops" in capsys.readouterr().err
+
+
+def test_main_needs_a_base_and_a_head(capsys: pytest.CaptureFixture[str]) -> None:
+    assert check_commits.main(["main"]) == 2
+    assert "usage" in capsys.readouterr().err
