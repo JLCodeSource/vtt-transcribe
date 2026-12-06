@@ -1,6 +1,6 @@
 # vtt-transcribe
 
-**CLI tool to extract audio from video files and transcribe using OpenAI's Whisper API, with optional speaker diarization.**
+**CLI tool to extract audio from video files and transcribe it with OpenAI's Whisper API or a local Whisper model, with optional speaker diarization.**
 
 [![PyPI](https://img.shields.io/pypi/v/vtt-transcribe)](https://pypi.org/project/vtt-transcribe/)
 [![GitHub](https://img.shields.io/github/stars/jlcodesource/vtt-transcribe)](https://github.com/jlcodesource/vtt-transcribe)
@@ -17,9 +17,9 @@
 
 Each release also publishes version-specific tags using [PEP 440](https://peps.python.org/pep-0440/) format:
 
-- `0.3.0b4` — Base image at specific version
-- `0.3.0b4-diarization` — Diarization (CPU) at specific version
-- `0.3.0b4-diarization-gpu` — Diarization GPU at specific version
+- `X.Y.Z` — Base image at specific version
+- `X.Y.Z-diarization` — Diarization (CPU) at specific version
+- `X.Y.Z-diarization-gpu` — Diarization GPU at specific version
 
 ## Quick Start
 
@@ -32,13 +32,12 @@ cat video.mp4 | docker run -i -e OPENAI_API_KEY="$OPENAI_API_KEY" \
 cat video.mp4 | docker run -i -e OPENAI_API_KEY="$OPENAI_API_KEY" \
   jlcodesource/vtt-transcribe:latest > transcript.txt
 
-# Transcribe with speaker diarization (CPU)
+# Transcribe with speaker diarization (CPU; add -e HF_TOKEN and --diarizer pyannote for the pyannote backend)
 cat video.mp4 | docker run -i \
   -e OPENAI_API_KEY="$OPENAI_API_KEY" \
-  -e HF_TOKEN="$HF_TOKEN" \
   jlcodesource/vtt-transcribe:diarization --diarize
 
-# GPU-accelerated diarization (requires nvidia-docker)
+# GPU-accelerated diarization (requires the NVIDIA container toolkit)
 cat video.mp4 | docker run -i --gpus all \
   -e OPENAI_API_KEY="$OPENAI_API_KEY" \
   -e HF_TOKEN="$HF_TOKEN" \
@@ -49,12 +48,14 @@ cat video.mp4 | docker run -i --gpus all \
 
 | Variable | Required | Description |
 |----------|----------|-------------|
-| `OPENAI_API_KEY` | **Yes** | OpenAI API key for Whisper transcription |
-| `HF_TOKEN` | For `--diarize` | Hugging Face token for pyannote speaker diarization models |
+| `OPENAI_API_KEY` | With `--engine openai` (default) | OpenAI API key for Whisper transcription; not needed with `--engine local` |
+| `HF_TOKEN` | Only with `--diarizer pyannote` | Hugging Face token for the pyannote diarization models |
+| `VTT_MODEL_DIR` | No | Where downloaded models are cached |
+| `VTT_FFMPEG_TIMEOUT` | No | Ceiling in seconds on every ffmpeg call |
 
 ### Diarization Prerequisites
 
-Before using `--diarize`, accept the terms for these Hugging Face models:
+`--diarize` uses the sherpa backend by default, which needs no token. For `--diarizer pyannote`, accept the terms for these Hugging Face models first:
 
 - [pyannote/speaker-diarization-3.1](https://huggingface.co/pyannote/speaker-diarization-3.1)
 - [pyannote/segmentation-3.0](https://huggingface.co/pyannote/segmentation-3.0)

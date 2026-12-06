@@ -1,6 +1,8 @@
 # Hugging Face Model Terms Acceptance
 
-Before using the speaker diarization features in vtt-transcribe, the following Hugging Face models require you to accept the model license/terms on their model pages:
+This applies only to the pyannote diarization backend (`--diarizer pyannote`). The default sherpa backend needs no Hugging Face account or token.
+
+Before using the pyannote backend in vtt-transcribe, the following Hugging Face models require you to accept the model license/terms on their model pages:
 
 - pyannote/speaker-diarization-3.1 — Required (main diarization model)
 - pyannote/segmentation-3.0 — Required (speaker segmentation)
