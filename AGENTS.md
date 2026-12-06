@@ -71,14 +71,19 @@ Run Docker-based checks outside the Bash sandbox.
 
 ## 4. Commit messages (Conventional Commits)
 
-- **Types:** `test:`, `feat:`, `fix:`, `refactor:`, `docs:`, `chore:`, `ci:`. No other types. Optional scope:
-  `fix(queue): ...`.
+- **Types:** `test:`, `feat:`, `fix:`, `refactor:`, `docs:`, `chore:`, `ci:`, and for dependency bumps `deps:`, plus `build:`, `perf:`, `style:`, `revert:`. No other types.
+  Optional scope: `fix(queue): ...`.
 - **Subject:** imperative, at most about 72 characters, no trailing full stop. Never "WIP", "fix stuff" or "address
   review".
 - **Body:** says why, not what. A `test:` commit's body includes the failure output, unless it is a characterisation test.
 - **Scope:** one logical change per commit.
 - **Work item:** a footer line `Bead: <bead id>` (for example `Bead: vtt-x22`). End with the `Co-Authored-By` trailer your
   environment requires.
+- **Checked on every pull request** by `.github/workflows/commit-check.yml` (`scripts/check_commits.py`), on the PR's own commits only
+  (base..head), never rewriting history: a type above, subject at most 72 characters, no "WIP", "fix stuff", "misc"
+  or "update" subjects, a `Bead:` footer on `feat`, `fix`, `test` and `refactor`, no empty commit, and no `refactor:` whose
+  diff is empty or only whitespace. Merge commits and git's `Revert "..."` pass; dependabot commits skip the subject and
+  bead rules. Run it before you push: `python3 scripts/check_commits.py origin/main HEAD`.
 
 ## 5. Branches, pull requests and merging
 
