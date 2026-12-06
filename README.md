@@ -9,7 +9,7 @@ formatting verbose JSON transcripts into readable timestamped output.
 
 ## Status
 
-**Maintenance mode.** Security fixes and dependency security updates only; no new features are planned. Issues are welcome.
+**Maintenance mode.** Security fixes only; no new features are planned. Issues and pull requests are welcome but may be answered slowly.
 
 - Latest release: [v0.7.0](https://github.com/JLCodeSource/vtt-transcribe/releases/tag/v0.7.0) (PyPI and Docker).
 
