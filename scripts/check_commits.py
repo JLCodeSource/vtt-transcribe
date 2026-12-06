@@ -6,7 +6,10 @@ Usage: python scripts/check_commits.py <base> <head>
 
 from __future__ import annotations
 
+import argparse
 import re
+import subprocess
+import sys
 
 TYPES = ("feat", "fix", "test", "refactor", "docs", "chore", "ci", "deps", "build", "perf", "style", "revert")
 BEAD_TYPES = ("feat", "fix", "test", "refactor")
@@ -75,11 +78,55 @@ def check_message(message: str, *, empty: bool = False, whitespace_only: bool = 
     return problems + _diff_problems(kind, empty=empty, whitespace_only=whitespace_only)
 
 
+def _git(repo: str, *args: str) -> subprocess.CompletedProcess[str]:
+    """Run git in REPO and return the finished process; the caller reads the exit status."""
+    return subprocess.run(["git", "-C", repo, *args], capture_output=True, text=True, check=False)  # noqa: S603, S607
+
+
 def check_range(base: str, head: str, repo: str = ".") -> list[tuple[str, list[str]]]:
-    """Check the commits in base..head; return (short hash and subject, problems) for each commit with problems."""
-    return []
+    """Check the commits in base..head; return (short hash and subject, problems) for each commit with problems.
+
+    Only the commits the range adds are looked at, never history before BASE, and merge commits are not listed.
+    """
+    listed = _git(repo, "rev-list", "--no-merges", "--reverse", f"{base}..{head}")
+    if listed.returncode != 0:
+        raise RuntimeError(listed.stderr.strip() or f"git rev-list {base}..{head} failed")
+    results: list[tuple[str, list[str]]] = []
+    for sha in listed.stdout.split():
+        message = _git(repo, "log", "-1", "--format=%B", sha).stdout
+        author = _git(repo, "log", "-1", "--format=%an", sha).stdout.strip()
+        files = _git(repo, "diff-tree", "--root", "--no-commit-id", "--name-only", "-r", sha).stdout.strip()
+        empty = not files
+        whitespace_only = (
+            not empty and _git(repo, "diff-tree", "--root", "-r", "-w", "--ignore-blank-lines", "--quiet", sha).returncode == 0
+        )
+        problems = check_message(message, empty=empty, whitespace_only=whitespace_only, bot=author == "dependabot[bot]")
+        if problems:
+            results.append((f"{sha[:7]} {message.splitlines()[0] if message.strip() else ''}", problems))
+    return results
 
 
 def main(argv: list[str]) -> int:
-    """Entry point: argv holds the base and the head of the range to check."""
-    return 0
+    """Entry point: argv holds the base and the head of the range to check. Exit 1 when a commit breaks a rule."""
+    parser = argparse.ArgumentParser(description="Check the commits in base..head against the AGENTS.md commit rules.")
+    parser.add_argument("base", help="the branch or commit the pull request goes into")
+    parser.add_argument("head", help="the last commit of the pull request")
+    parser.add_argument("--repo", default=".", help="the repository to look in (default: the current directory)")
+    try:
+        args = parser.parse_args(argv)
+    except SystemExit as stop:
+        return int(stop.code or 0)
+    try:
+        failures = check_range(args.base, args.head, args.repo)
+    except RuntimeError as error:
+        print(f"commit check could not read the range: {error}", file=sys.stderr)
+        return 2
+    for label, problems in failures:
+        print(f"commit {label}", file=sys.stderr)
+        for problem in problems:
+            print(f"  - {problem}", file=sys.stderr)
+    return 1 if failures else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
