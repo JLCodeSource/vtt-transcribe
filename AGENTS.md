@@ -153,6 +153,11 @@ This project tracks work in **beads** (`bd`), not GitHub issues. Run `bd prime` 
   worker hands over its suggestions for new beads (filed with a `discovered-from` link and listed in its final report),
   runs `bd sync`, and the coordinator archives it and starts a new session for the next bead. A finished worker is never
   handed a second bead: a fresh session starts from its brief, not from a long history.
+- **Unattended runs (exception to one session per bead).** When the coordinator works unattended (overnight, or from
+  its own scheduled turns), it cannot start new sessions, so a worker that has finished a bead may be given its next
+  bead in the same session. At the end of every bead that session is cleared (`/clear`), not archived, so each bead
+  still starts from a fresh context. Workers meant for this are started with Remote Control off, because a session
+  serving Remote Control cannot be cleared. The coordinator still reviews, approves and records each bead separately.
 - **GPU:** keep the 4 GB RTX A1000 in mind: models stay small and fast. Never run two GPU jobs at once.
 
 ## 8. The coordinator
