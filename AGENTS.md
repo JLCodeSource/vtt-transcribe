@@ -148,6 +148,16 @@ This project tracks work in **beads** (`bd`), not GitHub issues. Run `bd prime` 
 - **Models:** the coordinator runs on Opus. **Every worker session is started on Sonnet** (`claude-sonnet-5-5`).
 - **Parallelism:** at most three workers at once, in areas that don't overlap; at most two when any of them builds torch
   images, runs diarization or runs real-model e2e, because everything runs on the laptop.
+- **One session per bead.** A worker session lives for exactly one bead: until the coordinator has reviewed and
+  approved that bead's PR (if it is sent back, the same session fixes it and the coordinator reviews it again). Then the
+  worker hands over its suggestions for new beads (filed with a `discovered-from` link and listed in its final report),
+  runs `bd sync`, and the coordinator archives it and starts a new session for the next bead. A finished worker is never
+  handed a second bead: a fresh session starts from its brief, not from a long history.
+- **Unattended runs (exception to one session per bead).** When the coordinator works unattended (overnight, or from
+  its own scheduled turns), it cannot start new sessions, so a worker that has finished a bead may be given its next
+  bead in the same session. At the end of every bead that session is cleared (`/clear`), not archived, so each bead
+  still starts from a fresh context. Workers meant for this are started with Remote Control off, because a session
+  serving Remote Control cannot be cleared. The coordinator still reviews, approves and records each bead separately.
 - **GPU:** keep the 4 GB RTX A1000 in mind: models stay small and fast. Never run two GPU jobs at once.
 
 ## 8. The coordinator
@@ -184,7 +194,10 @@ This project tracks work in **beads** (`bd`), not GitHub issues. Run `bd prime` 
 - **Handoff notes:** record state on the epic being worked, appending, never overwriting:
   `bd update <epic id> --append-notes "HANDOFF: <state, what is in flight, next steps>"`.
 - **Usage limit:** at 80% usage the coordinator writes a HANDOFF note, dispatches nothing new, and waits.
-- **Archiving:** tell the user when a worker is ready for archival, and archive it only once the user approves.
+- **Archiving:** once a worker's PR is approved and it has handed over its new-bead suggestions (one session per bead),
+  read the suggestions (file any it missed), check its worktree holds nothing uncommitted or unpushed, and archive it.
+  The user approved this once for every worker. Archiving anything else (the coordinator, or a worker with unfinished
+  work) still needs the user's approval.
 
 ## 9. Closing a session down (every session, every time)
 
@@ -197,7 +210,8 @@ When your work is finished, do all of this, then stop and wait. Never archive yo
 3. **`bd sync` as your last action.**
 4. Report up the chain (worker → coordinator → user): what was done, what was verified and how, the PR link, the follow-ons
    raised, and an explicit "ready for archival".
-5. Archiving happens only after the user approves. The coordinator asks; nobody archives on their own.
+5. Nobody archives themselves. The coordinator archives a worker once its bead's PR is approved (one session per
+   bead, section 7); archiving the coordinator, or a worker with unfinished work, needs the user's approval.
 
 ## 10. Outward-facing actions need the user's explicit approval
 
